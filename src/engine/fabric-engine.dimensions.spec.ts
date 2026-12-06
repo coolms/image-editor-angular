@@ -34,6 +34,10 @@ describe('FabricEngineAdapter -- a saved image keeps the original\'s dimensions'
         container.remove();
     });
 
+    // Each case decodes, filters and encodes a real 640x480 image on the main thread; in a full suite on a busy machine
+    // that can pass the 5 s default, so the cases get a longer limit.
+    const ROUND_TRIP_MS = 20000;
+
     for (const format of ['png', 'jpeg'] as const) {
         it(`open and save: a 640x480 image shown at a quarter of its size is saved 640x480 (${format})`, async () => {
             engine = await FabricEngineAdapter.create({ container });
@@ -43,7 +47,7 @@ describe('FabricEngineAdapter -- a saved image keeps the original\'s dimensions'
             const saved = await createImageBitmap(await engine.export(format));
 
             expect([saved.width, saved.height]).toEqual([640, 480]);
-        });
+        }, ROUND_TRIP_MS);
 
         it(`open, edit, save: a 640x480 image edited while shown at a quarter of its size is saved 640x480 (${format})`, async () => {
             engine = await FabricEngineAdapter.create({ container });
@@ -58,6 +62,6 @@ describe('FabricEngineAdapter -- a saved image keeps the original\'s dimensions'
             const saved = await createImageBitmap(await engine.export(format));
 
             expect([saved.width, saved.height]).toEqual([640, 480]);
-        });
+        }, ROUND_TRIP_MS);
     }
 });
