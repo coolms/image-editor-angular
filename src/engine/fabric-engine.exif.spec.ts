@@ -147,7 +147,7 @@ describe('FabricEngineAdapter -- EXIF orientation is baked into the saved pixels
     });
 
     // The export itself carries no EXIF: on a JPEG overwrite the server puts the replaced photo's back (orientation
-    // normal, thumbnail gone, the make, the dates and the location kept) -- measured there, on the bytes it stores.
+    // normal, thumbnail gone, the make, the dates and the location kept) - measured there, on the bytes it stores.
     for (const format of ['jpeg', 'png'] as const) {
         it(`the editor's export carries no EXIF of its own: no EXIF segment, no camera make (${format})`, async () => {
             engine = await FabricEngineAdapter.create({ container });

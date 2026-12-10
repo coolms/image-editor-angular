@@ -47,7 +47,7 @@ import { toolForKey } from '../core/tools';
  * `static: true` for its container ViewChild, so by the time this
  * component's `ngAfterViewInit` runs the inner `<div #container>`
  * exists. The engine adapter is created against that element and the
- * image is loaded before `engineReady` emits -- consumers never see
+ * image is loaded before `engineReady` emits - consumers never see
  * an unloaded engine.
  */
 @Component({
@@ -69,7 +69,7 @@ export class CoolmsImageEditorComponent implements AfterViewInit, OnDestroy {
      * Fires if engine creation or initial load throws.
      *
      * `failed`, not `error`: an output named after a native DOM event is
-     * ambiguous in a template -- `(error)` could bind either, and which one
+     * ambiguous in a template - `(error)` could bind either, and which one
      * wins is not visible to whoever reads the template.
      */
     readonly failed      = output<Error>();
@@ -97,7 +97,7 @@ export class CoolmsImageEditorComponent implements AfterViewInit, OnDestroy {
 
         // Register the beta.4a transform tools. The registry is
         // `providedIn: 'root'`, so registering here is idempotent across
-        // multiple shell instances -- re-registering an id replaces the
+        // multiple shell instances - re-registering an id replaces the
         // existing entry, and metadata is identical between instances.
         const registry = this.registry;
         registry.register({
@@ -140,7 +140,7 @@ export class CoolmsImageEditorComponent implements AfterViewInit, OnDestroy {
             component: ResizeToolComponent,
         });
         // C.1c: Mask clips the selected layer (or the base image) to a
-        // shape. Sits last in Transform -- it's applied over whatever
+        // shape. Sits last in Transform - it's applied over whatever
         // crop / rotate / resize produced.
         registry.register({
             id:        'mask',
@@ -159,7 +159,7 @@ export class CoolmsImageEditorComponent implements AfterViewInit, OnDestroy {
             labelKey:  'imageEditor.tool.shape',
             // `bi-shapes` does not exist. Bootstrap Icons has no generic
             // shapes glyph, and a class naming no icon renders nothing at
-            // all -- the button kept its label and lost its picture, with no
+            // all - the button kept its label and lost its picture, with no
             // error anywhere. `bi-pentagon` is a shape that is NOT one of the
             // five this tool inserts (rect, ellipse, triangle, line, arrow),
             // so it reads as the group rather than as one of its members.
@@ -189,7 +189,7 @@ export class CoolmsImageEditorComponent implements AfterViewInit, OnDestroy {
         });
 
         // beta.4b: Filter tools. The shared SliderFilterComponent and
-        // ToggleFilterComponent classes back every filter -- only the
+        // ToggleFilterComponent classes back every filter - only the
         // `config` input differs. ToolMetadata's `inputs` map carries
         // the per-filter config, which the right-sidebar pipes
         // through `NgComponentOutlet`'s `inputs` binding.
@@ -242,7 +242,7 @@ export class CoolmsImageEditorComponent implements AfterViewInit, OnDestroy {
      * make sure no tool is mid-edit (e.g., user forgot to Apply a
      * crop). Setting `activeTool` to `null` destroys the properties
      * component, whose `ngOnDestroy` runs the tool's deactivation
-     * (e.g., `exitCropMode()`) -- so the export captures clean canvas
+     * (e.g., `exitCropMode()`) - so the export captures clean canvas
      * pixels with no overlay.
      *
      * The adapter's `exportDataUrl()` also defensively calls
@@ -294,7 +294,7 @@ export class CoolmsImageEditorComponent implements AfterViewInit, OnDestroy {
      * nothing selected, or the base image selected, it does nothing. True when it removed a layer.
      */
     onKeydown(event: KeyboardEvent): boolean {
-        // A tool's shortcut selects it, or closes it when it is the active one -- on the editor's layer only, and
+        // A tool's shortcut selects it, or closes it when it is the active one - on the editor's layer only, and
         // never from a field (the keyboard scope keeps a focused field's keys for it).
         const tool = toolForKey(this.registry.tools(), event);
         if (tool !== null) {

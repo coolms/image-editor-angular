@@ -6,7 +6,7 @@ on:
   pull_request:
     branches: [main, develop]
   # Weekly, so a break from a dependency or a toolchain release shows up on a
-  # Monday rather than inside someone's pull request -- the schedule resolves
+  # Monday rather than inside someone's pull request - the schedule resolves
   # the NEWEST versions; a push or a pull request installs the lockfile.
   schedule:
     - cron: '0 6 * * 1'

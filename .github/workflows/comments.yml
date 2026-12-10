@@ -1,0 +1,19 @@
+name: Comments and docs
+
+# Comments and docs are ASCII only, use no "--" as a dash, and tell no history: the organisation's shared check, pinned
+# to a commit, over the sources and the docs. The lines a person still has to settle are in
+# check-comments.baseline.json, which only shrinks.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+jobs:
+  comments:
+    uses: coolms/.github/.github/workflows/comments.yml@0b9d51c4ef04e08705e2b894abdc58c9203dff00
+    with:
+      paths: src README.md CHANGELOG.md eslint.config.base.mjs eslint.config.mjs .github

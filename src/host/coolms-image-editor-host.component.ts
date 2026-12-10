@@ -48,7 +48,7 @@ type HostState = 'preparing' | 'editing' | 'saving' | 'error';
  *
  * Save button gating: in the VFS context, `canWrite=false` disables
  * Save (overwriting a read-only file would 403 anyway) but Save as
- * stays enabled -- the user can always save a copy if they have
+ * stays enabled - the user can always save a copy if they have
  * write permission on the parent directory.
  *
  * Failures stay non-fatal: the dialog stays open with state set back
@@ -58,8 +58,8 @@ type HostState = 'preparing' | 'editing' | 'saving' | 'error';
  */
 /**
  * The format Save writes a source back as, or null when Save may not overwrite it: only PNG and
- * JPEG, which the editor encodes as themselves. GIF (animated or not), SVG, TIFF, HEIC, BMP and WebP -- until its export
- * is verified in every supported browser -- have Save as only: overwriting them would put PNG or JPEG bytes under their
+ * JPEG, which the editor encodes as themselves. GIF (animated or not), SVG, TIFF, HEIC, BMP and WebP - until its export
+ * is verified in every supported browser - have Save as only: overwriting them would put PNG or JPEG bytes under their
  * name, and an animation or vectors would be lost.
  */
 export function writtenBackAs(mimeType: string): 'png' | 'jpeg' | null {
@@ -142,7 +142,7 @@ export class CoolmsImageEditorHostComponent implements OnInit, OnDestroy {
 
     /**
      * Save (overwrite) is gated on engine readiness AND, for VFS context,
-     * write permission -- unless the caller offered `requestWrite`, in which
+     * write permission - unless the caller offered `requestWrite`, in which
      * case the button stays live and asks for elevation instead of sitting
      * dead (the control stays live and the server decides).
      */
@@ -160,7 +160,7 @@ export class CoolmsImageEditorHostComponent implements OnInit, OnDestroy {
         const data = this.data;
         return data.context === 'vfs' && !!data.node.requestWrite;
     });
-    /** Save as is gated only on engine readiness -- even read-only sources can be saved as new. */
+    /** Save as is gated only on engine readiness - even read-only sources can be saved as new. */
     readonly canSaveAs     = computed(
         () => this.engineReadyOk() && this.state() === 'editing',
     );
@@ -199,7 +199,7 @@ export class CoolmsImageEditorHostComponent implements OnInit, OnDestroy {
      * area of the host. ESC exits fullscreen via the EscCoordinator
      * stack so it composes cleanly with any future dialog-level ESC
      * handlers; the host opens with CDK `disableClose: true`, so the
-     * dialog itself never closes on ESC -- only the X / Cancel buttons
+     * dialog itself never closes on ESC - only the X / Cancel buttons
      * exit the editor.
      */
     readonly isFullscreen = signal(false);
@@ -245,7 +245,7 @@ export class CoolmsImageEditorHostComponent implements OnInit, OnDestroy {
         this.destroyRef.onDestroy(this.unsaved.watch(this, () => this.hasEdits()));
 
         // ESC while fullscreen exits fullscreen. No-op outside
-        // fullscreen -- the dialog stays open until Close X / Cancel
+        // fullscreen - the dialog stays open until Close X / Cancel
         // (per Decision 1: editor had no ESC handler before, and
         // adding a dialog-close shortcut could trigger unsaved-work
         // surprises without a confirm flow in place).
@@ -385,7 +385,7 @@ export class CoolmsImageEditorHostComponent implements OnInit, OnDestroy {
     }
 
     /**
-     *  `canClose()` only ever meant "not mid-save" -- there was no dirty
+     *  `canClose()` only ever meant "not mid-save" - there was no dirty
      * concept here at all, so a crop, a rotate and three filters were
      * thrown away by Cancel without a word.
      *
@@ -561,7 +561,7 @@ export class CoolmsImageEditorHostComponent implements OnInit, OnDestroy {
      * Export format. Content wins over source: when the flattened image
      * has any transparency (a mask / clipPath cut-out, or a transparent
      * source) we force PNG, because flattening it onto an opaque JPEG
-     * loses the cut-away region to opaque black (the C.1d fix -- masked
+     * loses the cut-away region to opaque black (the C.1d fix - masked
      * Save-as previously baked black corners). Otherwise it follows the
      * source MIME (PNG stays PNG, everything else -> JPEG, the two formats
      * the underlying canvas reliably encodes).

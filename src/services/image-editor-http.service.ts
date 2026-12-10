@@ -19,7 +19,7 @@ import { firstValueFrom } from 'rxjs';
  *                            replace at an absolute path; explicit
  *                            `overwrite=true` is required to clobber
  *                            an existing file). Also backs media "Save as"
- *                            -- a new file under `/media/{collection}/` is
+ *                            - a new file under `/media/{collection}/` is
  *                            auto-promoted to a managed asset (the old
  *                            `/api/v1/media/upload` route was removed).
  *
@@ -41,7 +41,7 @@ export class ImageEditorHttpService {
         readonly assetUuid: string;
         readonly filename:  string;
         /**
-         * The version of the image the edit was based on: sent as If-Match, which the replace requires -- an asset
+         * The version of the image the edit was based on: sent as If-Match, which the replace requires - an asset
          * replaced meanwhile answers 412 and a deleted one 404, never overwritten nor made again (2026-10-15).
          */
         readonly ifMatch:   string;
@@ -61,7 +61,7 @@ export class ImageEditorHttpService {
     /**
      * Write or replace a binary VFS file. `overwrite=true` is
      * required to clobber an existing file (the backend returns
-     * 409 Conflict otherwise -- an explicit safety opt-in).
+     * 409 Conflict otherwise - an explicit safety opt-in).
      */
     async writeVfsFile(params: {
         readonly blob:      Blob;

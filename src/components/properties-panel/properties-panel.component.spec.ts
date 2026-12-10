@@ -9,7 +9,7 @@ class CropPropertiesComponent {}
 
 /**
  * The properties panel: the active tool's properties under its name, with a close button; with no tool, the image's
- * own -- its size, its format and how many layers it has.
+ * own - its size, its format and how many layers it has.
  */
 describe('PropertiesPanelComponent -- the active tool\'s properties, or the image\'s own', () => {
     let fixture: ComponentFixture<PropertiesPanelComponent>;

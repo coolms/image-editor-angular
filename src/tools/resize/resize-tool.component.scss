@@ -48,7 +48,7 @@
 
         &:focus { outline: none; }
 
-        /* Hide spin buttons — the +/- arrows aren't useful at the precision we want. */
+        /* Hide spin buttons - the +/- arrows aren't useful at the precision we want. */
         appearance: textfield;
         -moz-appearance: textfield;
         &::-webkit-outer-spin-button,

@@ -8,7 +8,7 @@ import { railModeFrom, type RailMode, type ToolDefinition } from '../../core/too
 
 /**
  * The tool rail, on the editor's left: the tools in their groups, top to bottom. Two modes, which the person switches
- * at the rail's foot and the host remembers for them -- each tool with its name, or as an icon whose name (and
+ * at the rail's foot and the host remembers for them - each tool with its name, or as an icon whose name (and
  * shortcut) is its tooltip. Clicking a tool opens its properties on the right; clicking it again closes them. The
  * active tool is always in view: when it changes, the rail scrolls to it.
  */

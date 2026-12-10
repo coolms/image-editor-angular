@@ -6,7 +6,7 @@
  * here, so a React package would inherit the same
  * `strict-boolean-expressions`, `no-floating-promises` and
  * `prefer-nullish-coalescing` bar the Angular ones run today. One bar, many
- * consumers — that is the whole point, and it is worth nothing if a copy
+ * consumers - that is the whole point, and it is worth nothing if a copy
  * quietly says something else.
  *
  * **Why a factory, not a static config.** The canonical copy sits in
@@ -25,7 +25,7 @@
  * the next sync without a word.
  *
  * **Strictness tier**: `recommended-type-checked` everywhere. Each consumer's
- * own config tightens or relaxes per directory — a package close to vendored
+ * own config tightens or relaxes per directory - a package close to vendored
  * code turns the `no-unsafe-*` family off, because those rules would report the
  * library rather than the package.
  *
@@ -53,7 +53,7 @@ export default function createBaseConfig({ tseslint, globals }) {
         // only. The consumer's languageOptions.parserOptions.project must
         // point at its tsconfig for these to fire (we set that in each
         // consumer config). Scoping to `**/*.ts` (and friends) keeps
-        // template / HTML files out of the TS rule blast radius — Angular
+        // template / HTML files out of the TS rule blast radius - Angular
         // inline-template extractions otherwise trip rules like
         // `ban-ts-comment` that expect a TS AST.
         ...tseslint.configs.recommendedTypeChecked.map((c) => ({
@@ -88,7 +88,7 @@ export default function createBaseConfig({ tseslint, globals }) {
                 // `'' || 'fallback'` -> `'fallback'` footgun on empty strings.
 
                 '@typescript-eslint/no-unnecessary-condition': 'warn',
-                // Downgrade to warn for the first pass — type-narrowing across
+                // Downgrade to warn for the first pass - type-narrowing across
                 // signals + RxJS can confuse the rule into false positives.
                 // Cleanup ship can promote to error once those are addressed.
 
@@ -98,7 +98,7 @@ export default function createBaseConfig({ tseslint, globals }) {
                     'error',
                     { fixStyle: 'inline-type-imports' },
                 ],
-                // `import { type Foo } from './x'` style — keeps the TS type
+                // `import { type Foo } from './x'` style - keeps the TS type
                 // graph clean across modules, helps with tree-shaking.
 
                 '@typescript-eslint/no-unused-vars': [
@@ -122,7 +122,7 @@ export default function createBaseConfig({ tseslint, globals }) {
                 '@typescript-eslint/no-unsafe-argument': 'warn',
                 '@typescript-eslint/no-unsafe-return': 'warn',
                 // The five `no-unsafe-*` rules trip whenever an HTTP response
-                // isn't typed at the boundary. Plenty of those today —
+                // isn't typed at the boundary. Plenty of those today -
                 // documented as a known cleanup, deliberately not blocking.
             },
         },

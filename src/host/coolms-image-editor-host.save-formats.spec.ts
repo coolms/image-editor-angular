@@ -17,7 +17,7 @@ import type { ImageEditorEngine } from '../engine/image-editor-engine.interface'
 
 /**
  * Save overwrites only a PNG or a JPEG, which the editor writes back in the same format. Every
- * other format has Save as only: overwriting it would put PNG or JPEG bytes under its name -- an SVG's vectors become
+ * other format has Save as only: overwriting it would put PNG or JPEG bytes under its name - an SVG's vectors become
  * pixels, a GIF loses its animation, and the file's name and type no longer say what it holds.
  */
 describe('CoolmsImageEditorHost -- Save writes back only the formats it writes as themselves', () => {

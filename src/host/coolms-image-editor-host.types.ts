@@ -6,13 +6,13 @@
  * caller having to know which one. Each branch carries exactly the
  * fields that branch needs:
  *
- *   - **Media context** -- the asset is a registered `MediaAsset`,
+ *   - **Media context** - the asset is a registered `MediaAsset`,
  *     so save flows through Media's APIs (`POST /media/{id}/replace`
  *     for overwrite, `POST /media/upload` for save-as-new). The
  *     asset's `path` carries the VFS location; we derive the parent
  *     directory from it for the save-as-new target.
  *
- *   - **VFS context** -- the file is a plain VFS file with no
+ *   - **VFS context** - the file is a plain VFS file with no
  *     MediaAsset record (e.g., a theme asset, a template image).
  *     Save flows through VFS's binary endpoint
  *     (`POST /vfs/files/binary`). `canWrite` gates the Save button:
@@ -43,7 +43,7 @@ export interface CoolmsImageEditorMediaContext {
         readonly mimeType:    string;
         /**
          * Materialised VFS path of the asset (e.g., `/media/uploads/photo.jpg`).
-         * The save-as-new flow derives the target directory from this -- the
+         * The save-as-new flow derives the target directory from this - the
          * new asset lands in the same collection as the source. Optional
          * because `MediaAssetDto.path` can be null for fresh upload responses;
          * callers set this when they have it (the editor falls back to
@@ -76,7 +76,7 @@ export interface CoolmsImageEditorVfsContext {
         readonly requestWrite?: () => Promise<boolean>;
         /**
          * Where the file's own bytes are read, and with them their version (the response's ETag): the version an
-         * overwrite names as If-Match is the version of the pixels the editor opened, from that one read -- a file
+         * overwrite names as If-Match is the version of the pixels the editor opened, from that one read - a file
          * changed after it was listed is edited as it is now, and a copy served from a cache carries its own older
          * version, so its save is refused (412), never written over the newer file (2026-10-15). A read that names no
          * version leaves Save off: the edits can go to a new image only.

@@ -1,6 +1,6 @@
 /* Dialog frame styles. Mirrors the legacy host's outer dimensions so
  * the visual swap from `ImageEditorHostComponent` to this one is
- * imperceptible to the author — same screen real estate, same chrome. */
+ * imperceptible to the author - same screen real estate, same chrome. */
 :host {
     display: flex;
     flex-direction: column;
@@ -14,7 +14,7 @@
 }
 
 /*
- * Fullscreen mode — mirrors the viewer-modal CSS-only pattern.
+ * Fullscreen mode - mirrors the viewer-modal CSS-only pattern.
  * Toggled by the header Fullscreen button or by dblclicking a
  * non-interactive area of the dialog (canvas + controls are
  * excluded by the host's dblclick guard). ESC exits via the
@@ -139,7 +139,7 @@
     justify-content: center;
     gap: 8px;
     background: var(--cms-overlay-scrim);
-    /* Fixed white text — paired with the dark scrim, both are
+    /* Fixed white text - paired with the dark scrim, both are
      * theme-independent for legibility. See canvas-mount for the
      * matching rationale. */
     color: var(--cms-text-inverse);

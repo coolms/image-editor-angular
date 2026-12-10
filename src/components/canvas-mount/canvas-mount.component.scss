@@ -2,7 +2,7 @@
  * the flex-grow / min-width rules belong here, not on the inner
  * `.canvas-mount` div. Without this the host defaults to inline-ish
  * layout and the canvas collapses to width 0, leaving the sidebar
- * pushed to the left edge of the body — caught during browser
+ * pushed to the left edge of the body - caught during browser
  * smoke (beta.7), the static type system can't see it. */
 :host {
     display: flex;
@@ -70,7 +70,7 @@
         justify-content: center;
         gap: 8px;
         background: var(--cms-overlay-scrim);
-        /* Fixed white — the scrim is dark by design (loading /
+        /* Fixed white - the scrim is dark by design (loading /
          * error legibility), so the contrast pair stays constant
          * regardless of the surrounding theme. Promoting this to a
          * token would create a coupling that breaks if the scrim

@@ -19,7 +19,7 @@
  * lint inside its own repository, where the shared file does not exist.
  * `make check-fe` fails if a copy drifts; fix drift by editing the canonical
  * file and running `node tools/sync-eslint-base.mjs`, never by editing the
- * copy -- an edit in place is reverted by the next sync, silently.
+ * copy - an edit in place is reverted by the next sync, silently.
  */
 
 import createBaseConfig from './eslint.config.base.mjs';
@@ -73,7 +73,7 @@ export default tseslint.config(
             '@typescript-eslint/require-await': 'warn',
         },
     },
-    // src/core holds the editor's tools and text as data, for any host: it imports nothing outside itself -- no
+    // src/core holds the editor's tools and text as data, for any host: it imports nothing outside itself - no
     // Angular, no fabric, no RxJS, no package at all. A React host uses it as it is.
     {
         files: ['src/core/**/*.ts'],

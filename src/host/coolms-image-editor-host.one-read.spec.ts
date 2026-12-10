@@ -18,7 +18,7 @@ import type { ImageEditorEngine } from '../engine/image-editor-engine.interface'
  * The pixels and the version come from one read. The editor opens a file from its own read of
  * the bytes and names THAT read's version (its ETag) when it saves over the file. The listing's version is a separate,
  * earlier read: a file changed between the listing and the open would otherwise be edited as it is now and saved with
- * the old version -- or, from a cached preview, edited as it was and saved over the newer file.
+ * the old version - or, from a cached preview, edited as it was and saved over the newer file.
  */
 describe('CoolmsImageEditorHost -- the version it saves with is the version of the pixels it opened', () => {
     const SOURCE = '/api/v1/vfs/files/preview?path=%2Fhome%2Fp%2Fpicture.png';
