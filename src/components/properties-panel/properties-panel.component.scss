@@ -1,7 +1,7 @@
-/* As with canvas-mount: the HOST is the flex item, so the fixed width belongs here. */
+/* The side panel gives it the room above the layers; the side panel draws the border. */
 :host {
     display: flex;
-    flex: 0 0 300px;
+    min-height: 0;
 }
 
 .properties-panel {
@@ -9,7 +9,6 @@
     display: flex;
     flex-direction: column;
     background: var(--cms-surface);
-    border-left: 1px solid var(--cms-border);
     color: var(--cms-text);
 
     &__header {

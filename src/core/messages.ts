@@ -21,6 +21,7 @@ export const IMAGE_EDITOR_MESSAGES: Readonly<Record<string, string>> = {
     'imageEditor.tool.shape': 'Shapes',
     'imageEditor.tool.text': 'Text',
     'imageEditor.tool.layers': 'Layers',
+    'imageEditor.panel.resize': 'Resize the side panel',
     'imageEditor.tool.filter-brightness': 'Brightness',
     'imageEditor.tool.filter-contrast': 'Contrast',
     'imageEditor.tool.filter-saturation': 'Saturation',

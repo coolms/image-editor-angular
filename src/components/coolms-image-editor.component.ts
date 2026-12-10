@@ -5,7 +5,7 @@ import {
 import { TopToolbarComponent }    from './top-toolbar/top-toolbar.component';
 import { CanvasMountComponent }   from './canvas-mount/canvas-mount.component';
 import { ToolRailComponent }      from './tool-rail/tool-rail.component';
-import { PropertiesPanelComponent } from './properties-panel/properties-panel.component';
+import { SidePanelComponent } from './side-panel/side-panel.component';
 import { ImageEditorStateService } from '../services/image-editor-state.service';
 import { ToolRegistryService }    from '../tools/tool-registry.service';
 import { CropToolComponent }      from '../tools/crop/crop-tool.component';
@@ -17,7 +17,6 @@ import { SliderFilterComponent }  from '../tools/filter/slider-filter.component'
 import { ToggleFilterComponent }  from '../tools/filter/toggle-filter.component';
 import { ShapeToolComponent }     from '../tools/shape/shape-tool.component';
 import { TextToolComponent }      from '../tools/text/text-tool.component';
-import { LayersPanelComponent }   from '../tools/layers/layers-panel.component';
 import type {
     SliderFilterConfig, ToggleFilterConfig,
 } from '../tools/filter/filter.types';
@@ -54,7 +53,7 @@ import { toolForKey } from '../core/tools';
     selector: 'coolms-image-editor',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [TopToolbarComponent, CanvasMountComponent, ToolRailComponent, PropertiesPanelComponent],
+    imports: [TopToolbarComponent, CanvasMountComponent, ToolRailComponent, SidePanelComponent],
     providers: [ImageEditorStateService],
     templateUrl: './coolms-image-editor.component.html',
     styleUrls: ['./coolms-image-editor.component.scss'],
@@ -177,15 +176,6 @@ export class CoolmsImageEditorComponent implements AfterViewInit, OnDestroy {
             order:     20,
             shortcut:  't',
             component: TextToolComponent,
-        });
-        registry.register({
-            id:        'layers',
-            labelKey:  'imageEditor.tool.layers',
-            icon:      'bi-stack',
-            group:     'layers',
-            order:     10,
-            shortcut:  'l',
-            component: LayersPanelComponent,
         });
 
         // beta.4b: Filter tools. The shared SliderFilterComponent and
