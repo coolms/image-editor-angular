@@ -44,6 +44,14 @@ export {
     sessionRailModeStore,
     type RailModeStore,
 } from './services/image-editor-host-ports';
+// Where the side panel's width is kept for the person, and its limits.
+export {
+    IMAGE_EDITOR_SIDE_PANEL_WIDTH,
+    SIDE_PANEL_DEFAULT_WIDTH,
+    SIDE_PANEL_MIN_WIDTH,
+    SIDE_PANEL_MAX_WIDTH,
+    type SidePanelWidthStore,
+} from './components/side-panel/panel-width';
 export { IMAGE_EDITOR_MESSAGES, baseTranslator, catalogueTranslator, type Translator } from './core/messages';
 export { railModeFrom, DEFAULT_RAIL_MODE, type RailMode, type ToolDefinition, type ToolGroup } from './core/tools';
 

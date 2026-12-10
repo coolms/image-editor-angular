@@ -1,10 +1,13 @@
 <div class="toggle-filter">
     <h5 class="toggle-filter__heading">{{ config().label }}</h5>
+    @if (onVectorLayer()) {
+        <p class="filter-layer-note" role="note" data-test="filter-vector-layer">{{ t('imageEditor.filter.vectorLayer') }}</p>
+    }
 
     <button type="button"
             class="toggle-filter__btn"
             [class.toggle-filter__btn--active]="isApplied()"
-            [disabled]="!state.isReady()"
+            [disabled]="!state.isReady() || onVectorLayer()"
             (click)="toggle()">
         <i class="bi" [class]="config().icon"></i>
         <span class="toggle-filter__btn-label">{{ buttonLabel() }}</span>

@@ -61,3 +61,10 @@
         border-top: 1px solid var(--cms-border-light);
     }
 }
+
+/* Why the filter is off: the selected layer is a shape or text, whose pixels a filter cannot change. */
+.filter-layer-note {
+    margin: 0 0 10px;
+    font-size: .8125rem;
+    color: var(--cms-text-secondary);
+}

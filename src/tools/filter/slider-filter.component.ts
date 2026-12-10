@@ -4,6 +4,7 @@ import {
 } from '@angular/core';
 
 import { ImageEditorStateService } from '../../services/image-editor-state.service';
+import { IMAGE_EDITOR_TRANSLATOR } from '../../services/image-editor-host-ports';
 import type { ImageEditorTool } from '../tool.types';
 import type { SliderFilterConfig } from './filter.types';
 import type { FilterParams } from '../../types/filter.types';
@@ -46,6 +47,15 @@ import type { FilterParams } from '../../types/filter.types';
 })
 export class SliderFilterComponent implements OnInit, OnDestroy, ImageEditorTool {
     private readonly state = inject(ImageEditorStateService);
+    /**
+     * The selected layer is a shape or text: a filter changes an image's pixels, so it cannot act on it, and the panel
+     * says so rather than changing the image under the selected layer.
+     */
+    protected readonly onVectorLayer = computed(() => {
+        const kind = this.state.activeLayerKind();
+        return kind === 'shape' || kind === 'text';
+    });
+    protected readonly t = inject(IMAGE_EDITOR_TRANSLATOR);
 
     readonly config = input.required<SliderFilterConfig>();
 

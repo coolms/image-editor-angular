@@ -21,6 +21,8 @@ export const IMAGE_EDITOR_MESSAGES: Readonly<Record<string, string>> = {
     'imageEditor.tool.shape': 'Shapes',
     'imageEditor.tool.text': 'Text',
     'imageEditor.tool.layers': 'Layers',
+    'imageEditor.panel.resize': 'Resize the side panel',
+    'imageEditor.filter.vectorLayer': 'Filters change an image\'s pixels, and the selected layer is a shape or text. Select the image in Layers to filter it.',
     'imageEditor.tool.filter-brightness': 'Brightness',
     'imageEditor.tool.filter-contrast': 'Contrast',
     'imageEditor.tool.filter-saturation': 'Saturation',
