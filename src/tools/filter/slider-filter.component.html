@@ -1,5 +1,8 @@
 <div class="slider-filter">
     <h5 class="slider-filter__heading">{{ config().label }}</h5>
+    @if (onVectorLayer()) {
+        <p class="filter-layer-note" role="note" data-test="filter-vector-layer">{{ t('imageEditor.filter.vectorLayer') }}</p>
+    }
 
     <div class="slider-filter__slider-row">
         <input type="range"
@@ -8,6 +11,7 @@
                [max]="config().max"
                [step]="config().step"
                [value]="currentValue()"
+               [disabled]="onVectorLayer()"
                (input)="onSliderInput($any($event.target).valueAsNumber)">
         <code class="slider-filter__value">{{ currentValue().toFixed(2) }}</code>
     </div>
@@ -26,7 +30,7 @@
                 (click)="cancel()">Cancel</button>
         <button type="button"
                 class="cms-btn cms-btn-primary"
-                [disabled]="!isDirty()"
+                [disabled]="!isDirty() || onVectorLayer()"
                 (click)="applyAndCommit()">Apply</button>
     </div>
 </div>
