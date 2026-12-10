@@ -97,7 +97,7 @@ export class CoolmsImageEditorHostComponent implements OnInit, OnDestroy {
 
     /**
      * The file was changed or deleted elsewhere while the editor is open (2026-10-14: "the editor says so, from the VFS
-     * change event"). Said above the canvas; Save then answers 412 / 404 and goes to "Save as".
+     * change event"). Said above the canvas; from then on Save goes to "Save as", never to an overwrite.
      */
     protected readonly changedElsewhere = signal<'changed' | 'deleted' | null>(null);
 
@@ -349,6 +349,17 @@ export class CoolmsImageEditorHostComponent implements OnInit, OnDestroy {
         // the JPEG's name. Nothing is overwritten; the edit goes to a new PNG through Save as.
         if (this.contentWantsPng() && writtenBackAs(this.mimeType()) !== 'png') {
             this.toast.info('This edit has transparent areas, which a JPEG cannot store. Save it as a new PNG.');
+            await this.onSaveAs();
+            return;
+        }
+
+        // The file moved on (said above the canvas): an overwrite could only be refused, so the edits go to a new image.
+        const moved = this.changedElsewhere();
+        if (moved !== null) {
+            this.toast.info(
+                moved === 'changed' ? 'This image was changed since you opened it' : 'This image was deleted since you opened it',
+                'Save your edits as a new image',
+            );
             await this.onSaveAs();
             return;
         }

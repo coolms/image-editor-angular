@@ -51,7 +51,7 @@ export {
     SIDE_PANEL_MIN_WIDTH,
     SIDE_PANEL_MAX_WIDTH,
     type SidePanelWidthStore,
-} from './core/panel-width';
+} from './components/side-panel/panel-width';
 export { IMAGE_EDITOR_MESSAGES, baseTranslator, catalogueTranslator, type Translator } from './core/messages';
 export { railModeFrom, DEFAULT_RAIL_MODE, type RailMode, type ToolDefinition, type ToolGroup } from './core/tools';
 

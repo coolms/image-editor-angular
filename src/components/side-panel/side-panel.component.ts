@@ -3,7 +3,7 @@ import { IMAGE_EDITOR_TRANSLATOR } from '../../services/image-editor-host-ports'
 import {
     IMAGE_EDITOR_SIDE_PANEL_WIDTH, SIDE_PANEL_DEFAULT_WIDTH, SIDE_PANEL_KEY_STEP, SIDE_PANEL_MAX_WIDTH,
     SIDE_PANEL_MIN_WIDTH, clampSidePanelWidth,
-} from '../../core/panel-width';
+} from './panel-width';
 import { PropertiesPanelComponent } from '../properties-panel/properties-panel.component';
 import { LayersPanelComponent } from '../../tools/layers/layers-panel.component';
 
@@ -57,7 +57,7 @@ export class SidePanelComponent {
     private readonly store = inject(IMAGE_EDITOR_SIDE_PANEL_WIDTH, { optional: true });
 
     /** The image's file name, for the image's own properties. */
-    readonly filename = input<string | null>(null);
+    readonly filename = input<string>('');
 
     protected readonly MIN = SIDE_PANEL_MIN_WIDTH;
     protected readonly MAX = SIDE_PANEL_MAX_WIDTH;

@@ -4,7 +4,7 @@ import { SidePanelComponent } from './side-panel.component';
 import { LayersPanelComponent } from '../../tools/layers/layers-panel.component';
 import { ImageEditorStateService } from '../../services/image-editor-state.service';
 import { ToolRegistryService } from '../../tools/tool-registry.service';
-import { IMAGE_EDITOR_SIDE_PANEL_WIDTH, type SidePanelWidthStore } from '../../core/panel-width';
+import { IMAGE_EDITOR_SIDE_PANEL_WIDTH, type SidePanelWidthStore } from './panel-width';
 
 @Component({ selector: 'coolms-image-editor-layers-panel', standalone: true, template: '<p class="the-layers">layers</p>' })
 class LayersStandInComponent {}
