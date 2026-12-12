@@ -96,7 +96,7 @@ export class CoolmsImageEditorHostComponent implements OnInit, OnDestroy {
     protected readonly data = inject<CoolmsImageEditorHostData>(DIALOG_DATA);
 
     /**
-     * The file was changed or deleted elsewhere while the editor is open (2026-10-14: "the editor says so, from the VFS
+     * The file was changed or deleted elsewhere while the editor is open ("the editor says so, from the VFS
      * change event"). Said above the canvas; from then on Save goes to "Save as", never to an overwrite.
      */
     protected readonly changedElsewhere = signal<'changed' | 'deleted' | null>(null);

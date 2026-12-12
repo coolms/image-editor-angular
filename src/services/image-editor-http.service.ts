@@ -42,7 +42,7 @@ export class ImageEditorHttpService {
         readonly filename:  string;
         /**
          * The version of the image the edit was based on: sent as If-Match, which the replace requires -- an asset
-         * replaced meanwhile answers 412 and a deleted one 404, never overwritten nor made again (2026-10-15).
+         * replaced meanwhile answers 412 and a deleted one 404, never overwritten nor made again.
          */
         readonly ifMatch:   string;
     }): Promise<MediaSaveResponse> {

@@ -8,7 +8,7 @@ import type { LayerInfo } from '../types/layer.types';
 
 /**
  * Delete in the image editor acts on the editor's own selection -- the selected shape or text layer -- and does
- * nothing when nothing, or the base image, is selected (2026-10-14: Del in the editor deleted the file under it).
+ * nothing when nothing, or the base image, is selected (Del in the editor deleted the file under it).
  * The key reaches the editor through the keyboard scope, so it is the editor's only while the editor is the topmost
  * surface. Built directly over a stub engine and state: only what the key reads is stubbed.
  */
