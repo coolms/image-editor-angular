@@ -13,7 +13,7 @@ async function anImage(width: number, height: number): Promise<Blob> {
 }
 
 /**
- * A saved image keeps the original's dimensions (Dmitry, 2026-10-15): the editor shows a large image fitted into a
+ * A saved image keeps the original's dimensions: the editor shows a large image fitted into a
  * small canvas, zoomed out, and what it saves is the image at its own size, never the size it was shown at -- an
  * overwrite at the shown size would replace the original with a smaller copy, silently.
  */
