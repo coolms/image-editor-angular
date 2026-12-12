@@ -32,7 +32,7 @@ describe('ImageEditorHttpService -- the Save names its version', () => {
     it('sends no If-Match when no version is known, as before', async () => {
         const done = svc.writeVfsFile({ blob: new Blob(['x']), path: '/docs/b.png', overwrite: false, filename: 'b.png' });
         const req = http.expectOne('/api/v1/vfs/files/binary');
-        expect(req.request.headers.has('If-Match')).toBeFalse();
+        expect(req.request.headers.has('If-Match')).toBe(false);
         req.flush({});
         await done;
     });

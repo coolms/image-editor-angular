@@ -47,7 +47,7 @@ describe('Filters act on the selected layer', () => {
             kind.set(selected);
             const el = build(SliderFilterComponent, SLIDER);
             expect(el.querySelector('[data-test="filter-vector-layer"]')).toBeNull();
-            expect((el.querySelector('input[type=range]') as HTMLInputElement).disabled).toBeFalse();
+            expect((el.querySelector('input[type=range]') as HTMLInputElement).disabled).toBe(false);
         });
     }
 
@@ -56,7 +56,7 @@ describe('Filters act on the selected layer', () => {
             kind.set(selected);
             const el = build(SliderFilterComponent, SLIDER);
             expect(el.querySelector('[data-test="filter-vector-layer"]')).not.toBeNull();
-            expect((el.querySelector('input[type=range]') as HTMLInputElement).disabled).toBeTrue();
+            expect((el.querySelector('input[type=range]') as HTMLInputElement).disabled).toBe(true);
         });
     }
 
@@ -64,6 +64,6 @@ describe('Filters act on the selected layer', () => {
         kind.set('text');
         const el = build(ToggleFilterComponent, TOGGLE);
         expect(el.querySelector('[data-test="filter-vector-layer"]')).not.toBeNull();
-        expect((el.querySelector('.toggle-filter__btn') as HTMLButtonElement).disabled).toBeTrue();
+        expect((el.querySelector('.toggle-filter__btn') as HTMLButtonElement).disabled).toBe(true);
     });
 });

@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -22,16 +24,16 @@ import type { ImageEditorEngine } from '../engine/image-editor-engine.interface'
  */
 describe('CoolmsImageEditorHost -- Save writes back only the formats it writes as themselves', () => {
     const SOURCE = '/api/v1/vfs/files/preview?path=%2Fhome%2Fp%2Fpicture';
-    let writes: jasmine.Spy;
-    let opened: jasmine.Spy;
-    let info: jasmine.Spy;
+    let writes: Mock;
+    let opened: Mock;
+    let info: Mock;
 
     function aHost(mimeType: string, filename: string): CoolmsImageEditorHostComponent {
-        writes = jasmine.createSpy('writeVfsFile').and.resolveTo({});
+        writes = vi.fn().mockResolvedValue({});
         // The overwrite confirmation answers yes; Save as is cancelled (nothing to name).
-        opened = jasmine.createSpy('open').and.callFake((component: unknown) =>
+        opened = vi.fn().mockImplementation((component: unknown) =>
             ({ closed: of(component === SaveAsDialogComponent ? undefined : true) }));
-        info = jasmine.createSpy('info');
+        info = vi.fn();
         const data = {
             context: 'vfs',
             node: {
@@ -71,11 +73,11 @@ describe('CoolmsImageEditorHost -- Save writes back only the formats it writes a
             const host = aHost(mime, name);
             await open(host);
 
-            expect(host.canSave()).toBeTrue();
+            expect(host.canSave()).toBe(true);
             await host.onSave();
 
             expect(writes).toHaveBeenCalledTimes(1);
-            expect(writes.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ overwrite: true, ifMatch: 'v1' }));
+            expect(writes.mock.lastCall![0]).toEqual(expect.objectContaining({ overwrite: true, ifMatch: 'v1' }));
         });
     }
 
@@ -92,12 +94,12 @@ describe('CoolmsImageEditorHost -- Save writes back only the formats it writes a
             const host = aHost(mime, name);
             await open(host);
 
-            expect(host.canSave()).toBeFalse();
+            expect(host.canSave()).toBe(false);
             expect(host.saveFormatNote()).toContain('Save as');
             await host.onSave();
 
             expect(writes).not.toHaveBeenCalled();
-            expect(host.canSaveAs()).withContext('the edits can go to a new image').toBeTrue();
+            expect(host.canSaveAs(), 'the edits can go to a new image').toBe(true);
         });
     }
 
@@ -109,7 +111,7 @@ describe('CoolmsImageEditorHost -- Save writes back only the formats it writes a
 
         expect(writes).not.toHaveBeenCalled();
         expect(info).toHaveBeenCalledTimes(1);
-        expect(opened).toHaveBeenCalledWith(SaveAsDialogComponent, jasmine.anything());
+        expect(opened).toHaveBeenCalledWith(SaveAsDialogComponent, expect.anything());
     });
 
     it('names the format Save writes back as, by MIME type', () => {

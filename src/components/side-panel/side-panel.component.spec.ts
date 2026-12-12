@@ -59,8 +59,8 @@ describe('SidePanelComponent -- properties above, layers always below, a resizab
         expect(el.querySelector('[data-test="layers-panel"] .the-layers')).not.toBeNull();
         active.set('crop');
         fixture.detectChanges();
-        expect(el.querySelector('.crop-properties')).withContext('the tool\'s properties above').not.toBeNull();
-        expect(el.querySelector('[data-test="layers-panel"] .the-layers')).withContext('the layers still below').not.toBeNull();
+        expect(el.querySelector('.crop-properties'), 'the tool\'s properties above').not.toBeNull();
+        expect(el.querySelector('[data-test="layers-panel"] .the-layers'), 'the layers still below').not.toBeNull();
     });
 
     it('is 400px wide by default; the edge is a separator saying so', () => {

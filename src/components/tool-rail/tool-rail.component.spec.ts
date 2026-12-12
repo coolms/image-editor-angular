@@ -1,5 +1,6 @@
+import { vi } from 'vitest';
 import { Component, signal } from '@angular/core';
-import { TestBed, fakeAsync, flushMicrotasks, type ComponentFixture } from '@angular/core/testing';
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { ToolRailComponent } from './tool-rail.component';
 import { ImageEditorStateService } from '../../services/image-editor-state.service';
 import { ToolRegistryService } from '../../tools/tool-registry.service';
@@ -52,7 +53,7 @@ describe('ToolRailComponent -- the tools in their groups, with names or as icons
         expect(tool(el, 'crop').textContent?.trim()).toBe('Crop');
         expect(tool(el, 'crop').querySelector('.bi-crop')).not.toBeNull();
         expect(tool(el, 'crop').title).toBe('Crop (C)');
-        expect(tool(el, 'filter-blur').title).withContext('no shortcut: the name alone').toBe('Blur');
+        expect(tool(el, 'filter-blur').title, 'no shortcut: the name alone').toBe('Blur');
     });
 
     it('as icons: no names drawn; each tool says its name and shortcut as its tooltip and its accessible name', () => {
@@ -93,14 +94,15 @@ describe('ToolRailComponent -- the tools in their groups, with names or as icons
         expect(active()).toBeNull();
     });
 
-    it('the active tool is scrolled into view, however it was chosen', fakeAsync(() => {
+    it('the active tool is scrolled into view, however it was chosen', async () => {
+        vi.useFakeTimers();
         const el = build('icons');
-        const scrolled = spyOn(tool(el, 'filter-blur'), 'scrollIntoView');
+        const scrolled = vi.spyOn(tool(el, 'filter-blur'), 'scrollIntoView').mockImplementation((() => undefined) as never);
 
         active.set('filter-blur');
         fixture.detectChanges();
-        flushMicrotasks();
+        await vi.advanceTimersByTimeAsync(0);
 
-        expect(scrolled).toHaveBeenCalledOnceWith({ block: 'nearest' });
-    }));
+        expect(scrolled).toHaveBeenCalledExactlyOnceWith({ block: 'nearest' });
+    });
 });

@@ -50,7 +50,7 @@ describe('CoolmsImageEditorComponent -- a tool\'s shortcut selects it, on the ed
         press('c');
         expect(active()).toBe('crop');
         press('t');
-        expect(active()).withContext('another tool\'s key switches to it').toBe('text');
+        expect(active(), 'another tool\'s key switches to it').toBe('text');
         press('t');
         expect(active()).toBeNull();
     });
@@ -79,7 +79,7 @@ describe('CoolmsImageEditorComponent -- a tool\'s shortcut selects it, on the ed
         const over = TestBed.inject(Dialog).open(OverTheEditorComponent, { disableClose: true });
         press('c', over.overlayRef.hostElement.querySelector('button')!);
         press('c');
-        expect(active()).withContext('a dialog is over the editor').toBeNull();
+        expect(active(), 'a dialog is over the editor').toBeNull();
         over.close();
         press('c');
         expect(active()).toBe('crop');
