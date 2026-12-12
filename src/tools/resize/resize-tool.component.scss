@@ -30,8 +30,7 @@
             /* The field's focus, as every field's in the admin's
              * styles.scss (.cms-input, .cms-select, .form-control):
              * its edge and a 1px ring in --cms-focus-ring, 2px in all,
-             * 3:1 or more against what surrounds it (Dmitry,
-             * 2026-10-06, (a)). */
+             * 3:1 or more against what surrounds it. */
             box-shadow: 0 0 0 1px var(--cms-focus-ring, #7c4d00);
         }
     }
