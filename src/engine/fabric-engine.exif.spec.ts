@@ -119,8 +119,8 @@ describe('FabricEngineAdapter -- EXIF orientation is baked into the saved pixels
         const photo = withExif(await aWideJpeg(), 6);
 
         expect(storedSize(photo)).toEqual([40, 20]);
-        expect(contains(photo, 'Exif\0\0')).toBeTrue();
-        expect(contains(photo, 'TestCam')).toBeTrue();
+        expect(contains(photo, 'Exif\0\0')).toBe(true);
+        expect(contains(photo, 'TestCam')).toBe(true);
     });
 
     it('opens as shown: turned upright, 20x40', async () => {
@@ -138,12 +138,12 @@ describe('FabricEngineAdapter -- EXIF orientation is baked into the saved pixels
         // Stored upright: the saved file's own frame is 20x40, and it carries no orientation to apply.
         const bytes = new Uint8Array(await (await engine.export('jpeg')).arrayBuffer());
         expect(storedSize(bytes)).toEqual([20, 40]);
-        expect(contains(bytes, 'Exif\0\0')).withContext('no orientation tag to turn it again').toBeFalse();
+        expect(contains(bytes, 'Exif\0\0'), 'no orientation tag to turn it again').toBe(false);
         const saved = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }));
 
         // Turned 90 degrees clockwise, the stored left half is the shown top half.
-        expect(redAt(saved, 10, 8)).withContext('top half').toBeTrue();
-        expect(redAt(saved, 10, 32)).withContext('bottom half').toBeFalse();
+        expect(redAt(saved, 10, 8), 'top half').toBe(true);
+        expect(redAt(saved, 10, 32), 'bottom half').toBe(false);
     });
 
     // The export itself carries no EXIF: on a JPEG overwrite the server puts the replaced photo's back (orientation
@@ -155,8 +155,8 @@ describe('FabricEngineAdapter -- EXIF orientation is baked into the saved pixels
 
             const saved = new Uint8Array(await (await engine.export(format)).arrayBuffer());
 
-            expect(contains(saved, 'Exif\0\0')).withContext('an EXIF segment').toBeFalse();
-            expect(contains(saved, 'TestCam')).withContext('the camera make').toBeFalse();
+            expect(contains(saved, 'Exif\0\0'), 'an EXIF segment').toBe(false);
+            expect(contains(saved, 'TestCam'), 'the camera make').toBe(false);
         });
     }
 
@@ -169,9 +169,9 @@ describe('FabricEngineAdapter -- EXIF orientation is baked into the saved pixels
 
         const saved = new Uint8Array(await (await engine.export('jpeg')).arrayBuffer());
 
-        expect(contains(saved, 'ICC_PROFILE')).withContext('an ICC profile segment').toBeTrue();
+        expect(contains(saved, 'ICC_PROFILE'), 'an ICC profile segment').toBe(true);
         // The profile names itself in its description tag: ASCII (ICC v2) or UTF-16 (v4).
-        expect(contains(saved, 'sRGB') || contains16(saved, 'sRGB')).withContext('the profile is sRGB').toBeTrue();
+        expect(contains(saved, 'sRGB') || contains16(saved, 'sRGB'), 'the profile is sRGB').toBe(true);
     });
 
     it('MEASURED: a PNG export embeds no colour profile', async () => {
@@ -180,7 +180,7 @@ describe('FabricEngineAdapter -- EXIF orientation is baked into the saved pixels
 
         const saved = new Uint8Array(await (await engine.export('png')).arrayBuffer());
 
-        expect(contains(saved, 'iCCP')).withContext('an iCCP chunk').toBeFalse();
+        expect(contains(saved, 'iCCP'), 'an iCCP chunk').toBe(false);
     });
 
     it('MEASURED: the canvas the editor draws on is sRGB', async () => {
@@ -190,7 +190,7 @@ describe('FabricEngineAdapter -- EXIF orientation is baked into the saved pixels
         const spaces = Array.from(container.querySelectorAll('canvas'))
             .map(c => c.getContext('2d')?.getContextAttributes().colorSpace ?? 'none');
 
-        expect(spaces.length).withContext('the editor drew on a canvas').toBeGreaterThan(0);
+        expect(spaces.length, 'the editor drew on a canvas').toBeGreaterThan(0);
         expect(new Set(spaces)).toEqual(new Set(['srgb']));
     });
 
@@ -199,12 +199,12 @@ describe('FabricEngineAdapter -- EXIF orientation is baked into the saved pixels
     it('fixture: the P3 photo carries a Display P3 profile and a red beyond sRGB', async () => {
         const photo = await aP3Jpeg();
 
-        expect(contains(photo, 'ICC_PROFILE')).withContext('an ICC profile segment').toBeTrue();
-        expect(contains(photo, 'Display P3') || contains16(photo, 'Display P3')).withContext('the profile is Display P3').toBeTrue();
+        expect(contains(photo, 'ICC_PROFILE'), 'an ICC profile segment').toBe(true);
+        expect(contains(photo, 'Display P3') || contains16(photo, 'Display P3'), 'the profile is Display P3').toBe(true);
         const [r, g, b] = await p3PixelAt(photo, 10, 10);
-        expect(r).withContext('red').toBeGreaterThan(245);
-        expect(g).withContext('green').toBeLessThan(20);
-        expect(b).withContext('blue').toBeLessThan(20);
+        expect(r, 'red').toBeGreaterThan(245);
+        expect(g, 'green').toBeLessThan(20);
+        expect(b, 'blue').toBeLessThan(20);
     });
 
     it('MEASURED: a Display P3 photo saved as JPEG loses its profile, and its colours beyond sRGB are clipped', async () => {
@@ -213,13 +213,13 @@ describe('FabricEngineAdapter -- EXIF orientation is baked into the saved pixels
 
         const saved = new Uint8Array(await (await engine.export('jpeg')).arrayBuffer());
 
-        expect(contains(saved, 'Display P3') || contains16(saved, 'Display P3')).withContext('the P3 profile').toBeFalse();
-        expect(contains(saved, 'sRGB') || contains16(saved, 'sRGB')).withContext('an sRGB profile instead').toBeTrue();
+        expect(contains(saved, 'Display P3') || contains16(saved, 'Display P3'), 'the P3 profile').toBe(false);
+        expect(contains(saved, 'sRGB') || contains16(saved, 'sRGB'), 'an sRGB profile instead').toBe(true);
         // The red is sRGB's own now: read on a P3 canvas it is no longer P3's red, but sRGB's.
         const [r, g, b] = await p3PixelAt(saved, 10, 10);
-        expect(r).withContext('red').toBeLessThan(245);
-        expect(g).withContext('green').toBeGreaterThan(30);
-        expect(b).withContext('blue').toBeGreaterThan(15);
+        expect(r, 'red').toBeLessThan(245);
+        expect(g, 'green').toBeGreaterThan(30);
+        expect(b, 'blue').toBeGreaterThan(15);
     });
 });
 

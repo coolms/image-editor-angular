@@ -25,7 +25,7 @@ describe('image editor core -- the tools and their text as data', () => {
         expect(railModeFrom('icons')).toBe('icons');
         expect(railModeFrom('labels')).toBe('labels');
         for (const stored of [null, undefined, '', 'Icons', 3, {}]) {
-            expect(railModeFrom(stored)).withContext(String(stored)).toBe(DEFAULT_RAIL_MODE);
+            expect(railModeFrom(stored), String(stored)).toBe(DEFAULT_RAIL_MODE);
         }
     });
 
@@ -48,12 +48,12 @@ describe('image editor core -- the tools and their text as data', () => {
         expect(fill('%width% x %height% px', { width: 800, height: 600 })).toBe('800 x 600 px');
         expect(fill('%name% (%missing%)', { name: 'Crop' })).toBe('Crop (%missing%)');
         expect(baseTranslator('imageEditor.tool.crop')).toBe('Crop');
-        expect(baseTranslator('imageEditor.no.such.key')).withContext('a gap shows in development').toBe('imageEditor.no.such.key');
+        expect(baseTranslator('imageEditor.no.such.key'), 'a gap shows in development').toBe('imageEditor.no.such.key');
 
         const t = catalogueTranslator({ 'imageEditor.tool.crop': 'Rogner', 'imageEditor.tool.rotate': '' });
         expect(t('imageEditor.tool.crop')).toBe('Rogner');
-        expect(t('imageEditor.tool.text')).withContext('the host lacks it: the base English').toBe(IMAGE_EDITOR_MESSAGES['imageEditor.tool.text']);
-        expect(t('imageEditor.tool.rotate')).withContext('the host holds it blank: the base English, not an empty label')
+        expect(t('imageEditor.tool.text'), 'the host lacks it: the base English').toBe(IMAGE_EDITOR_MESSAGES['imageEditor.tool.text']);
+        expect(t('imageEditor.tool.rotate'), 'the host holds it blank: the base English, not an empty label')
             .toBe(IMAGE_EDITOR_MESSAGES['imageEditor.tool.rotate']);
     });
 });

@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
@@ -23,16 +25,16 @@ import type { ImageEditorEngine } from '../engine/image-editor-engine.interface'
  */
 describe('CoolmsImageEditorHost -- after a changed or deleted notice, Save goes to Save as', () => {
     const SOURCE = '/api/v1/vfs/files/preview?path=%2Fhome%2Fp%2Fpicture.png';
-    let writes: jasmine.Spy;
-    let opened: jasmine.Spy;
-    let info: jasmine.Spy;
+    let writes: Mock;
+    let opened: Mock;
+    let info: Mock;
 
     function aHost(): CoolmsImageEditorHostComponent {
-        writes = jasmine.createSpy('writeVfsFile').and.resolveTo({});
+        writes = vi.fn().mockResolvedValue({});
         // Save as is cancelled (nothing named); the overwrite confirmation would answer yes.
-        opened = jasmine.createSpy('open').and.callFake((component: unknown) =>
+        opened = vi.fn().mockImplementation((component: unknown) =>
             ({ closed: of(component === SaveAsDialogComponent ? undefined : true) }));
-        info = jasmine.createSpy('info');
+        info = vi.fn();
         const data = {
             context: 'vfs',
             node: {
@@ -78,7 +80,7 @@ describe('CoolmsImageEditorHost -- after a changed or deleted notice, Save goes 
             await host.onSave();
 
             expect(writes).not.toHaveBeenCalled();
-            const components = opened.calls.allArgs().map(a => a[0]);
+            const components = opened.mock.calls.map(a => a[0]);
             expect(components).toContain(SaveAsDialogComponent);
             expect(components).not.toContain(OverwriteConfirmDialogComponent);
             expect(info).toHaveBeenCalledWith(
@@ -92,7 +94,7 @@ describe('CoolmsImageEditorHost -- after a changed or deleted notice, Save goes 
         const host = aHost();
         await open(host);
         await host.onSave();
-        expect(opened.calls.allArgs().map(a => a[0])).toContain(OverwriteConfirmDialogComponent);
+        expect(opened.mock.calls.map(a => a[0])).toContain(OverwriteConfirmDialogComponent);
         expect(writes).toHaveBeenCalledTimes(1);
     });
 });

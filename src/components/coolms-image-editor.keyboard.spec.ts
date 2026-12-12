@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { Component, ElementRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Dialog } from '@angular/cdk/dialog';
@@ -25,8 +27,8 @@ describe('CoolmsImageEditorComponent -- Delete acts on the editor\'s own selecti
 
     afterEach(() => host?.remove());
 
-    function build(active: string | null): { removeLayer: jasmine.Spy } {
-        const removeLayer = jasmine.createSpy('removeLayer');
+    function build(active: string | null): { removeLayer: Mock } {
+        const removeLayer = vi.fn();
         const engine = { getActiveLayerId: () => active, removeLayer } as unknown as ImageEditorEngine;
         host = document.createElement('div');
         host.tabIndex = 0;
@@ -49,13 +51,13 @@ describe('CoolmsImageEditorComponent -- Delete acts on the editor\'s own selecti
     it('removes the selected shape', () => {
         const { removeLayer } = build(SHAPE.id);
         press('Delete');
-        expect(removeLayer).toHaveBeenCalledOnceWith(SHAPE.id);
+        expect(removeLayer).toHaveBeenCalledExactlyOnceWith(SHAPE.id);
     });
 
     it('removes the selected text layer', () => {
         const { removeLayer } = build(TEXT.id);
         press('Delete');
-        expect(removeLayer).toHaveBeenCalledOnceWith(TEXT.id);
+        expect(removeLayer).toHaveBeenCalledExactlyOnceWith(TEXT.id);
     });
 
     it('does nothing with nothing selected', () => {
@@ -90,9 +92,9 @@ describe('CoolmsImageEditorComponent -- Delete acts on the editor\'s own selecti
         const over = TestBed.inject(Dialog).open(OverTheEditorComponent, { disableClose: true });
         press('Delete', over.overlayRef.hostElement.querySelector('button')!);
         press('Delete');
-        expect(removeLayer).withContext('a dialog is over the editor').not.toHaveBeenCalled();
+        expect(removeLayer, 'a dialog is over the editor').not.toHaveBeenCalled();
         over.close();
         press('Delete');
-        expect(removeLayer).toHaveBeenCalledOnceWith(SHAPE.id);
+        expect(removeLayer).toHaveBeenCalledExactlyOnceWith(SHAPE.id);
     });
 });

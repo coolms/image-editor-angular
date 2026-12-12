@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -23,8 +25,8 @@ import type { ImageEditorEngine } from '../engine/image-editor-engine.interface'
 describe('CoolmsImageEditorHost -- the version it saves with is the version of the pixels it opened', () => {
     const SOURCE = '/api/v1/vfs/files/preview?path=%2Fhome%2Fp%2Fpicture.png';
     let http: HttpTestingController | undefined;
-    let writes: jasmine.Spy;
-    let replaces: jasmine.Spy;
+    let writes: Mock;
+    let replaces: Mock;
 
     /**
      * A host for a file whose LISTING said version h1. The listing's version reaches the host only on an untyped
@@ -62,8 +64,8 @@ describe('CoolmsImageEditorHost -- the version it saves with is the version of t
     }
 
     function aHost(data: CoolmsImageEditorHostData): CoolmsImageEditorHostComponent {
-        writes = jasmine.createSpy('writeVfsFile').and.resolveTo({});
-        replaces = jasmine.createSpy('replaceMediaAsset').and.resolveTo({ id: 'a1' });
+        writes = vi.fn().mockResolvedValue({});
+        replaces = vi.fn().mockResolvedValue({ id: 'a1' });
         TestBed.configureTestingModule({
             imports: [CoolmsImageEditorHostComponent],
             providers: [
@@ -111,7 +113,7 @@ describe('CoolmsImageEditorHost -- the version it saves with is the version of t
         await host.onSave();
 
         expect(writes).toHaveBeenCalledTimes(1);
-        expect(writes.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ overwrite: true, ifMatch: 'h2' }));
+        expect(writes.mock.lastCall![0]).toEqual(expect.objectContaining({ overwrite: true, ifMatch: 'h2' }));
     });
 
     it('bytes served from a cache name their own older version, so the overwrite is refused, not written blind', async () => {
@@ -121,18 +123,18 @@ describe('CoolmsImageEditorHost -- the version it saves with is the version of t
 
         await host.onSave();
 
-        expect(writes.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ ifMatch: 'h2' }));
+        expect(writes.mock.lastCall![0]).toEqual(expect.objectContaining({ ifMatch: 'h2' }));
     });
 
     it('a read that names no version leaves Save off: nothing is written over the file', async () => {
         const host = aHostListedAt('h1');
         await open(host, null);
 
-        expect(host.canSave()).toBeFalse();
+        expect(host.canSave()).toBe(false);
         await host.onSave();
 
         expect(writes).not.toHaveBeenCalled();
-        expect(host.canSaveAs()).withContext('the edits can still go to a new image').toBeTrue();
+        expect(host.canSaveAs(), 'the edits can still go to a new image').toBe(true);
     });
 
     it('the read revalidates the browser\'s copy: a newer file on the server opens with its newer pixels', async () => {
@@ -140,15 +142,15 @@ describe('CoolmsImageEditorHost -- the version it saves with is the version of t
         const host = aHostListedAt('h1');
         const opening = host.ngOnInit();
         const read = TestBed.inject(HttpTestingController).expectOne(SOURCE);
-        expect(read.request.headers.get('Cache-Control')).withContext('revalidated on the XHR backend').toBe('max-age=0');
-        expect(read.request.cache).withContext('revalidated on the fetch backend').toBe('no-cache');
+        expect(read.request.headers.get('Cache-Control'), 'revalidated on the XHR backend').toBe('max-age=0');
+        expect(read.request.cache, 'revalidated on the fetch backend').toBe('no-cache');
         read.flush(new Blob(['the newer bytes']), { headers: { ETag: '"h2"' } });
         await opening;
         host.onEngineReady({ export: async () => new Blob(['edited']), hasAlpha: () => false } as unknown as ImageEditorEngine);
 
-        expect(await (await fetch(host.resolvedSourceUrl() ?? '')).text()).withContext('the pixels opened').toBe('the newer bytes');
+        expect(await (await fetch(host.resolvedSourceUrl() ?? '')).text(), 'the pixels opened').toBe('the newer bytes');
         await host.onSave();
-        expect(writes.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ ifMatch: 'h2' }));
+        expect(writes.mock.lastCall![0]).toEqual(expect.objectContaining({ ifMatch: 'h2' }));
     });
 
     it('a media asset: the replace names the version of the pixels its read answered', async () => {
@@ -158,7 +160,7 @@ describe('CoolmsImageEditorHost -- the version it saves with is the version of t
         await host.onSave();
 
         expect(replaces).toHaveBeenCalledTimes(1);
-        expect(replaces.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ assetUuid: 'a1', ifMatch: 'm2' }));
+        expect(replaces.mock.lastCall![0]).toEqual(expect.objectContaining({ assetUuid: 'a1', ifMatch: 'm2' }));
     });
 
     it('a media asset shown from its public URL alone names no version, so it is never replaced', async () => {
@@ -166,11 +168,11 @@ describe('CoolmsImageEditorHost -- the version it saves with is the version of t
         await host.ngOnInit();
         host.onEngineReady({ export: async () => new Blob(['edited']), hasAlpha: () => false } as unknown as ImageEditorEngine);
 
-        expect(host.canSave()).toBeFalse();
+        expect(host.canSave()).toBe(false);
         await host.onSave();
 
         expect(replaces).not.toHaveBeenCalled();
-        expect(host.canSaveAs()).withContext('the edits can still go to a new image').toBeTrue();
+        expect(host.canSaveAs(), 'the edits can still go to a new image').toBe(true);
     });
 
     it('a read that failed opens no editor, and Save is off: nothing is written over the file', async () => {
@@ -180,9 +182,9 @@ describe('CoolmsImageEditorHost -- the version it saves with is the version of t
         await opening;
 
         expect(host.state()).toBe('error');
-        expect(host.resolvedSourceUrl()).withContext('no pixels to edit').toBeNull();
-        expect(host.canSave()).toBeFalse();
-        expect(host.canSaveAs()).withContext('nothing read, nothing to copy').toBeFalse();
+        expect(host.resolvedSourceUrl(), 'no pixels to edit').toBeNull();
+        expect(host.canSave()).toBe(false);
+        expect(host.canSaveAs(), 'nothing read, nothing to copy').toBe(false);
         await host.onSave();
         expect(writes).not.toHaveBeenCalled();
     });
@@ -196,7 +198,7 @@ describe('CoolmsImageEditorHost -- the version it saves with is the version of t
         host.onShellError(new Error('Invalid image'));
 
         expect(host.state()).toBe('error');
-        expect(host.canSave()).toBeFalse();
+        expect(host.canSave()).toBe(false);
         await host.onSave();
         expect(writes).not.toHaveBeenCalled();
     });
@@ -207,7 +209,7 @@ describe('CoolmsImageEditorHost -- the version it saves with is the version of t
         TestBed.inject(HttpTestingController).expectOne(SOURCE).flush(new Blob(['boom']), { status: 500, statusText: 'Server Error' });
         await opening;
 
-        expect(host.canSave()).toBeFalse();
+        expect(host.canSave()).toBe(false);
         await host.onSave();
         expect(replaces).not.toHaveBeenCalled();
     });
