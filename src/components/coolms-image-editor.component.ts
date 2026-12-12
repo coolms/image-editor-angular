@@ -88,7 +88,7 @@ export class CoolmsImageEditorComponent implements AfterViewInit, OnDestroy {
     private destroyed = false;
 
     constructor() {
-        // Delete removes the editor's own selection and nothing else (2026-10-14: Del in the editor deleted the file
+        // Delete removes the editor's own selection and nothing else (Del in the editor deleted the file
         // under it). Bound to the editor's layer through the keyboard scope: it fires only while the editor is the
         // topmost surface, and never while the person types in a field or edits text on the canvas (fabric edits
         // text through a hidden textarea, which is a text field to the scope).
