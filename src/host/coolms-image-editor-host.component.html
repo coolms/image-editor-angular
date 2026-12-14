@@ -3,9 +3,6 @@
         <div class="image-editor-host__title">
             <i class="bi bi-image"></i>
             <span class="image-editor-host__filename">{{ filename() }}</span>
-            @if (dimensionsLabel() !== '') {
-                <span class="image-editor-host__dimensions">{{ dimensionsLabel() }}</span>
-            }
         </div>
         <div class="image-editor-host__header-actions">
             <button type="button"
@@ -73,19 +70,15 @@
             Cancel
         </button>
         <div class="image-editor-host__actions">
-            <button type="button"
-                    class="cms-btn"
-                    [disabled]="!canSaveAs()"
-                    (click)="onSaveAs()">
-                Save as&hellip;
-            </button>
-            <button type="button"
-                    class="cms-btn cms-btn-primary"
-                    [disabled]="!canSave()"
-                    [attr.title]="saveFormatNote()"
-                    (click)="onSave()">
-                {{ isSaving() ? 'Saving…' : 'Save' }}
-            </button>
+            <cms-split-button label="Save"
+                              variant="primary"
+                              menuLabel="More ways to save"
+                              data-test="image-editor-save"
+                              [items]="saveItems()"
+                              [primaryReason]="saveReason()"
+                              [busy]="isSaving()"
+                              (primary)="onSave()"
+                              (chosen)="onSaveMenu($event)" />
         </div>
     </footer>
 </div>

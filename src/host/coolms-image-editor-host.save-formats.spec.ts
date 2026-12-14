@@ -65,7 +65,7 @@ describe('CoolmsImageEditorHost -- Save writes back only the formats it writes a
         const opening = host.ngOnInit();
         TestBed.inject(HttpTestingController).expectOne(SOURCE).flush(new Blob(['bytes']), { headers: { ETag: '"v1"' } });
         await opening;
-        host.onEngineReady({ export: async () => new Blob(['edited']), hasAlpha: () => transparent } as unknown as ImageEditorEngine);
+        host.onEngineReady({ export: async () => new Blob(['edited']), hasAlpha: () => transparent, on: () => undefined } as unknown as ImageEditorEngine);
     }
 
     for (const [mime, name] of [['image/png', 'picture.png'], ['image/jpeg', 'picture.jpg']] as const) {
@@ -74,7 +74,7 @@ describe('CoolmsImageEditorHost -- Save writes back only the formats it writes a
             await open(host);
 
             expect(host.canSave()).toBe(true);
-            await host.onSave();
+            await host.onSave(true);
 
             expect(writes).toHaveBeenCalledTimes(1);
             expect(writes.mock.lastCall![0]).toEqual(expect.objectContaining({ overwrite: true, ifMatch: 'v1' }));
@@ -96,7 +96,7 @@ describe('CoolmsImageEditorHost -- Save writes back only the formats it writes a
 
             expect(host.canSave()).toBe(false);
             expect(host.saveFormatNote()).toContain('Save as');
-            await host.onSave();
+            await host.onSave(true);
 
             expect(writes).not.toHaveBeenCalled();
             expect(host.canSaveAs(), 'the edits can go to a new image').toBe(true);
@@ -107,7 +107,7 @@ describe('CoolmsImageEditorHost -- Save writes back only the formats it writes a
         const host = aHost('image/jpeg', 'picture.jpg');
         await open(host, true);
 
-        await host.onSave();
+        await host.onSave(true);
 
         expect(writes).not.toHaveBeenCalled();
         expect(info).toHaveBeenCalledTimes(1);

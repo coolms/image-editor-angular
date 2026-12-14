@@ -98,6 +98,7 @@ describe('CoolmsImageEditorHost -- the version it saves with is the version of t
         const engine = {
             export: async () => new Blob(['edited']),
             hasAlpha: () => false,
+            on: () => undefined,
         } as unknown as ImageEditorEngine;
         host.onEngineReady(engine);
     }
@@ -110,7 +111,7 @@ describe('CoolmsImageEditorHost -- the version it saves with is the version of t
         const host = aHostListedAt('h1');
         await open(host, '"h2"');
 
-        await host.onSave();
+        await host.onSave(true);
 
         expect(writes).toHaveBeenCalledTimes(1);
         expect(writes.mock.lastCall![0]).toEqual(expect.objectContaining({ overwrite: true, ifMatch: 'h2' }));
@@ -121,7 +122,7 @@ describe('CoolmsImageEditorHost -- the version it saves with is the version of t
         const host = aHostListedAt('h3');
         await open(host, 'W/"h2"');
 
-        await host.onSave();
+        await host.onSave(true);
 
         expect(writes.mock.lastCall![0]).toEqual(expect.objectContaining({ ifMatch: 'h2' }));
     });
@@ -131,7 +132,7 @@ describe('CoolmsImageEditorHost -- the version it saves with is the version of t
         await open(host, null);
 
         expect(host.canSave()).toBe(false);
-        await host.onSave();
+        await host.onSave(true);
 
         expect(writes).not.toHaveBeenCalled();
         expect(host.canSaveAs(), 'the edits can still go to a new image').toBe(true);
@@ -146,10 +147,10 @@ describe('CoolmsImageEditorHost -- the version it saves with is the version of t
         expect(read.request.cache, 'revalidated on the fetch backend').toBe('no-cache');
         read.flush(new Blob(['the newer bytes']), { headers: { ETag: '"h2"' } });
         await opening;
-        host.onEngineReady({ export: async () => new Blob(['edited']), hasAlpha: () => false } as unknown as ImageEditorEngine);
+        host.onEngineReady({ export: async () => new Blob(['edited']), hasAlpha: () => false, on: () => undefined } as unknown as ImageEditorEngine);
 
         expect(await (await fetch(host.resolvedSourceUrl() ?? '')).text(), 'the pixels opened').toBe('the newer bytes');
-        await host.onSave();
+        await host.onSave(true);
         expect(writes.mock.lastCall![0]).toEqual(expect.objectContaining({ ifMatch: 'h2' }));
     });
 
@@ -157,7 +158,7 @@ describe('CoolmsImageEditorHost -- the version it saves with is the version of t
         const host = aHostForAnAsset(SOURCE);
         await open(host, '"m2"');
 
-        await host.onSave();
+        await host.onSave(true);
 
         expect(replaces).toHaveBeenCalledTimes(1);
         expect(replaces.mock.lastCall![0]).toEqual(expect.objectContaining({ assetUuid: 'a1', ifMatch: 'm2' }));
@@ -166,10 +167,10 @@ describe('CoolmsImageEditorHost -- the version it saves with is the version of t
     it('a media asset shown from its public URL alone names no version, so it is never replaced', async () => {
         const host = aHostForAnAsset(undefined);
         await host.ngOnInit();
-        host.onEngineReady({ export: async () => new Blob(['edited']), hasAlpha: () => false } as unknown as ImageEditorEngine);
+        host.onEngineReady({ export: async () => new Blob(['edited']), hasAlpha: () => false, on: () => undefined } as unknown as ImageEditorEngine);
 
         expect(host.canSave()).toBe(false);
-        await host.onSave();
+        await host.onSave(true);
 
         expect(replaces).not.toHaveBeenCalled();
         expect(host.canSaveAs(), 'the edits can still go to a new image').toBe(true);
@@ -185,7 +186,7 @@ describe('CoolmsImageEditorHost -- the version it saves with is the version of t
         expect(host.resolvedSourceUrl(), 'no pixels to edit').toBeNull();
         expect(host.canSave()).toBe(false);
         expect(host.canSaveAs(), 'nothing read, nothing to copy').toBe(false);
-        await host.onSave();
+        await host.onSave(true);
         expect(writes).not.toHaveBeenCalled();
     });
 
@@ -199,7 +200,7 @@ describe('CoolmsImageEditorHost -- the version it saves with is the version of t
 
         expect(host.state()).toBe('error');
         expect(host.canSave()).toBe(false);
-        await host.onSave();
+        await host.onSave(true);
         expect(writes).not.toHaveBeenCalled();
     });
 
@@ -210,7 +211,7 @@ describe('CoolmsImageEditorHost -- the version it saves with is the version of t
         await opening;
 
         expect(host.canSave()).toBe(false);
-        await host.onSave();
+        await host.onSave(true);
         expect(replaces).not.toHaveBeenCalled();
     });
 

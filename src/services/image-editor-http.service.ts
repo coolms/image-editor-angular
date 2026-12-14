@@ -97,5 +97,7 @@ export interface MediaSaveResponse {
 export interface VfsSaveResponse {
     readonly id?:   string;
     readonly path?: string;
+    /** The version of the bytes written: what the next overwrite names as If-Match. */
+    readonly contentHash?: string | null;
     readonly [key: string]: unknown;
 }
