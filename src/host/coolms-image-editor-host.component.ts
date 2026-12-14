@@ -20,8 +20,10 @@ import {
 import type { ImageEditorEngine } from '../engine/image-editor-engine.interface';
 
 import {
+    CmsSplitButtonComponent,
     ConfirmDialogService,
     EscCoordinatorService,
+    type SplitButtonItem,
     ToastService,
     UnsavedChangesService,
     VFS_NODE_WATCH,
@@ -78,7 +80,7 @@ export function writtenBackAs(mimeType: string): 'png' | 'jpeg' | null {
     selector: 'coolms-image-editor-host',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [CoolmsImageEditorComponent],
+    imports: [CoolmsImageEditorComponent, CmsSplitButtonComponent],
     templateUrl: './coolms-image-editor-host.component.html',
     styleUrls: ['./coolms-image-editor-host.component.scss'],
 })
@@ -156,6 +158,26 @@ export class CoolmsImageEditorHostComponent implements OnInit, OnDestroy {
     });
     /** The version of the bytes the editor opened: the ETag of the read that delivered them. */
     private readonly readVersion = signal<string | null>(null);
+    /** The version a VFS overwrite answered with (its contentHash); null until one does. */
+    private writtenVersion: string | null = null;
+
+    /**
+     * The version of the bytes just saved: the VFS write's own answer, else the ETag of the source read again
+     * without its body. None found, Save stays off (only Save as) until the editor is opened again.
+     */
+    private async versionAfterSave(): Promise<string | null> {
+        const written = this.writtenVersion;
+        this.writtenVersion = null;
+        if (written !== null) return written;
+        const source = this.data.context === 'vfs' ? this.data.node.sourceUrl : this.data.asset.sourceUrl;
+        if (source === undefined) return null;
+        try {
+            const response = await firstValueFrom(this.http.head(source, { observe: 'response' }));
+            return versionOf(response.headers.get('ETag'));
+        } catch {
+            return null;
+        }
+    }
     private readonly canRequestWrite = computed(() => {
         const data = this.data;
         return data.context === 'vfs' && !!data.node.requestWrite;
@@ -165,6 +187,38 @@ export class CoolmsImageEditorHostComponent implements OnInit, OnDestroy {
         () => this.engineReadyOk() && this.state() === 'editing',
     );
     readonly canClose      = computed(() => this.state() !== 'saving');
+
+    /**
+     * Why Save cannot run now, said on the split button (its tooltip and its description, and when pressed); null
+     * when it can. Save and close shares it; Save as has its own.
+     */
+    readonly saveReason = computed((): string | null => {
+        if (this.canSave()) return null;
+        if (this.state() === 'saving') return 'Saving...';
+        if (!this.engineReadyOk() || this.state() !== 'editing') return 'The image is still loading.';
+        if (!this.savesInItsOwnFormat()) return this.saveFormatNote();
+        if (this.readVersion() === null) {
+            return 'This image was opened without its version, so it can only be saved as a new image.';
+        }
+        return 'You can only read this image. Save it as a new image.';
+    });
+    /** The further ways to save, in the split button's menu. */
+    readonly saveItems = computed((): SplitButtonItem[] => [
+        { id: 'save-close', label: 'Save and close', disabledReason: this.saveReason() },
+        {
+            id: 'save-as',
+            label: 'Save as...',
+            disabledReason: this.canSaveAs() ? null : (this.state() === 'saving' ? 'Saving...' : 'The image is still loading.'),
+        },
+    ]);
+    /** The last save made while the editor stayed open: handed to the caller when the editor closes. */
+    private lastSaved: CoolmsImageEditorHostResult | null = null;
+    /** Set by any edit after a save that kept the editor open; the next save clears it. */
+    private readonly editedSinceSave = signal<boolean>(false);
+    /** The overwrite was confirmed once; a later Save in the same session does not ask again. */
+    private overwriteConfirmed = false;
+    /** A change event heard while a save was running: judged once the save's own version is known. */
+    private heardWhileSaving: { readonly kind: string; readonly version?: string | null } | null = null;
 
     /** Filename header label and default save-as name. */
     readonly filename = computed(
@@ -180,18 +234,6 @@ export class CoolmsImageEditorHostComponent implements OnInit, OnDestroy {
     readonly saveFormatNote = computed(() => this.savesInItsOwnFormat()
         ? null
         : 'Save writes an image back only as PNG or JPEG, in its own format. Use Save as for this one.');
-
-    readonly dimensionsLabel = computed(() => {
-        const dim = this.data.context === 'media'
-            ? this.data.asset.dimensions
-            : this.data.node.dimensions ?? null;
-        // Defensive: backend may serialise `dimensions` as an object
-        // with `null` width/height before processing completes (the
-        // shape is non-null but the values are). Treat that as "not
-        // available" rather than rendering literal "null x null".
-        if (dim == null || dim.width == null || dim.height == null) return '';
-        return `${dim.width} × ${dim.height}`;
-    });
 
     /**
      * CSS-only fullscreen mode, mirroring viewer-modal's pattern.
@@ -232,11 +274,13 @@ export class CoolmsImageEditorHostComponent implements OnInit, OnDestroy {
         const data = this.data;
         if (watch && data.context === 'vfs' && data.node.id) {
             watch({ id: data.node.id, path: data.node.path }).pipe(takeUntilDestroyed()).subscribe(change => {
-                if (change.kind === 'deleted') {
-                    this.changedElsewhere.set('deleted');
-                } else if (change.version == null || change.version !== this.readVersion()) {
-                    this.changedElsewhere.set('changed');
+                // The editor's own write is heard too, perhaps before its answer names the new version: judged
+                // after the save, against that version.
+                if (this.state() === 'saving') {
+                    this.heardWhileSaving = change;
+                    return;
                 }
+                this.judgeChange(change);
             });
         }
         // beforeunload half: a tab close cannot be intercepted by
@@ -326,6 +370,15 @@ export class CoolmsImageEditorHostComponent implements OnInit, OnDestroy {
     onEngineReady(engine: ImageEditorEngine): void {
         this.engine = engine;
         this.engineReadyOk.set(true);
+        engine.on('historyStateChanged', () => {
+            if (this.lastSaved !== null) this.editedSinceSave.set(true);
+        });
+    }
+
+    /** The split button's menu: Save and close, or Save as. */
+    async onSaveMenu(id: string): Promise<void> {
+        if (id === 'save-close') await this.onSave(true);
+        if (id === 'save-as') await this.onSaveAs();
     }
 
     onShellError(err: Error): void {
@@ -333,7 +386,8 @@ export class CoolmsImageEditorHostComponent implements OnInit, OnDestroy {
         this.errorMessage.set(err.message);
     }
 
-    async onSave(): Promise<void> {
+    /** Save: overwrite and keep editing at the new version; `close` (Save and close) closes once saved. */
+    async onSave(close = false): Promise<void> {
         if (!this.canSave()) return;
 
         // The flag said read-only and the caller offered a way out: ask.
@@ -364,14 +418,17 @@ export class CoolmsImageEditorHostComponent implements OnInit, OnDestroy {
             return;
         }
 
-        const confirmRef = this.cdkDialog.open<boolean>(OverwriteConfirmDialogComponent, {
-            data: { filename: this.filename() },
-            backdropClass: 'cdk-overlay-dark-backdrop',
-        });
-        const confirmed = await firstValueFrom(confirmRef.closed);
-        if (confirmed !== true) return;
+        if (!this.overwriteConfirmed) {
+            const confirmRef = this.cdkDialog.open<boolean>(OverwriteConfirmDialogComponent, {
+                data: { filename: this.filename() },
+                backdropClass: 'cdk-overlay-dark-backdrop',
+            });
+            const confirmed = await firstValueFrom(confirmRef.closed);
+            if (confirmed !== true) return;
+            this.overwriteConfirmed = true;
+        }
 
-        await this.executeSave('overwrite');
+        await this.executeSave('overwrite', undefined, close);
     }
 
     async onSaveAs(): Promise<void> {
@@ -407,25 +464,40 @@ export class CoolmsImageEditorHostComponent implements OnInit, OnDestroy {
     onCancel(): void {
         if (!this.canClose()) return;
 
+        const closed: CoolmsImageEditorHostResult = this.lastSaved ?? { kind: 'cancelled' };
         if (!this.hasEdits()) {
-            this.dialogRef.close({ kind: 'cancelled' });
+            this.dialogRef.close(closed);
 
             return;
         }
 
         this.confirm.confirmDiscard(this.filename()).subscribe((discard) => {
-            if (discard) this.dialogRef.close({ kind: 'cancelled' });
+            if (discard) this.dialogRef.close(closed);
         });
     }
 
-    /** The engine's undo depth IS "has anything been edited". */
+    /**
+     * Whether anything is unsaved: before a save the engine's undo depth (it goes back to none when every edit is
+     * undone); after a save that kept the editor open, any edit since, undone or not.
+     */
     private hasEdits(): boolean {
+        if (this.lastSaved !== null) return this.editedSinceSave();
         return this.engine?.canUndo() ?? false;
+    }
+
+    /** A change heard from the VFS: deleted, or a version that is not the one this editor holds. */
+    private judgeChange(change: { readonly kind: string; readonly version?: string | null }): void {
+        if (change.kind === 'deleted') {
+            this.changedElsewhere.set('deleted');
+        } else if (change.version == null || change.version !== this.readVersion()) {
+            this.changedElsewhere.set('changed');
+        }
     }
 
     private async executeSave(
         mode: 'overwrite' | 'save_as_new',
         filename?: string,
+        close = true,
     ): Promise<void> {
         const engine = this.engine;
         if (engine === null) return;
@@ -446,8 +518,20 @@ export class CoolmsImageEditorHostComponent implements OnInit, OnDestroy {
                 : await this.saveVfs(this.data, mode, blob, filename, format);
 
             this.toast.success(mode === 'overwrite' ? 'Image saved' : 'New image created');
-            this.dialogRef.close(result);
+            if (mode === 'save_as_new' || close) {
+                this.dialogRef.close(result);
+                return;
+            }
+            // Saved and still open: the next Save names the version just written.
+            this.lastSaved = result;
+            this.editedSinceSave.set(false);
+            this.readVersion.set(await this.versionAfterSave());
+            this.state.set('editing');
+            const heard = this.heardWhileSaving;
+            this.heardWhileSaving = null;
+            if (heard !== null) this.judgeChange(heard);
         } catch (error) {
+            this.heardWhileSaving = null;
             this.state.set('editing');
             const status = error !== null && typeof error === 'object' ? (error as { status?: unknown }).status : undefined;
             if (mode === 'overwrite' && (status === 412 || status === 404)) {
@@ -523,13 +607,16 @@ export class CoolmsImageEditorHostComponent implements OnInit, OnDestroy {
             // Overwrite is pinned to the existing path, so the extension
             // can't change here; the bytes carry the (possibly PNG)
             // format and the VFS write re-derives the MIME from content.
-            await this.editService.writeVfsFile({
+            const written = await this.editService.writeVfsFile({
                 blob,
                 path:      data.node.path,
                 overwrite: true,
                 filename:  data.node.filename,
                 ifMatch:   this.readVersion(),
             });
+            this.writtenVersion = typeof written.contentHash === 'string' && written.contentHash !== ''
+                ? written.contentHash
+                : null;
             return { kind: 'saved', mode: 'overwrite', vfsPath: data.node.path };
         }
 

@@ -68,15 +68,6 @@
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-
-.image-editor-host__dimensions {
-    color: var(--cms-text-muted);
-    font-size: .75rem;
-    padding: 1px 8px;
-    background: var(--cms-border-light);
-    border-radius: var(--cms-radius-sm);
-}
-
 .image-editor-host__header-actions {
     display: flex;
     align-items: center;

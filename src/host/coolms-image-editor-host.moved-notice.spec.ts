@@ -65,7 +65,7 @@ describe('CoolmsImageEditorHost -- after a changed or deleted notice, Save goes 
         const opening = host.ngOnInit();
         TestBed.inject(HttpTestingController).expectOne(SOURCE).flush(new Blob(['bytes']), { headers: { ETag: '"v1"' } });
         await opening;
-        host.onEngineReady({ export: async () => new Blob(['edited']), hasAlpha: () => false } as unknown as ImageEditorEngine);
+        host.onEngineReady({ export: async () => new Blob(['edited']), hasAlpha: () => false, on: () => undefined } as unknown as ImageEditorEngine);
     }
 
     const noticed = (host: CoolmsImageEditorHostComponent) =>
@@ -77,7 +77,7 @@ describe('CoolmsImageEditorHost -- after a changed or deleted notice, Save goes 
             await open(host);
             noticed(host).set(notice);
 
-            await host.onSave();
+            await host.onSave(true);
 
             expect(writes).not.toHaveBeenCalled();
             const components = opened.mock.calls.map(a => a[0]);
@@ -93,7 +93,7 @@ describe('CoolmsImageEditorHost -- after a changed or deleted notice, Save goes 
     it('without a notice, Save asks to overwrite as before', async () => {
         const host = aHost();
         await open(host);
-        await host.onSave();
+        await host.onSave(true);
         expect(opened.mock.calls.map(a => a[0])).toContain(OverwriteConfirmDialogComponent);
         expect(writes).toHaveBeenCalledTimes(1);
     });
