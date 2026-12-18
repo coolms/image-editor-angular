@@ -1,6 +1,6 @@
 import {
     ChangeDetectionStrategy, Component, DestroyRef, HostBinding, HostListener,
-    OnDestroy, OnInit, ViewChild,
+    OnInit, ViewChild,
     computed, effect, inject, signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -18,6 +18,7 @@ import {
     CoolmsImageEditorHostData, CoolmsImageEditorHostResult,
 } from './coolms-image-editor-host.types';
 import type { ImageEditorEngine } from '../engine/image-editor-engine.interface';
+import { dataUrlOf } from '../engine/data-url';
 
 import {
     CmsSplitButtonComponent,
@@ -113,7 +114,7 @@ export function writtenBackAs(mimeType: string): 'png' | 'jpeg' | null {
     templateUrl: './coolms-image-editor-host.component.html',
     styleUrls: ['./coolms-image-editor-host.component.scss'],
 })
-export class CoolmsImageEditorHostComponent implements OnInit, OnDestroy {
+export class CoolmsImageEditorHostComponent implements OnInit {
     private readonly cdkDialog   = inject(Dialog);
     private readonly dialogRef   = inject<DialogRef<CoolmsImageEditorHostResult>>(DialogRef, { optional: true });
     /** Present when drawn in a host page: the page's bar names the file and saves it; this draws the image alone. */
@@ -147,9 +148,6 @@ export class CoolmsImageEditorHostComponent implements OnInit, OnDestroy {
      * original URL passes through unchanged.
      */
     readonly resolvedSourceUrl = signal<string | null>(null);
-
-    /** Tracks the blob: URL we own so `ngOnDestroy` can revoke it. */
-    private ownedObjectUrl: string | null = null;
 
     /**
      * Captured the moment the shell finishes loading the image. Save
@@ -392,8 +390,7 @@ export class CoolmsImageEditorHostComponent implements OnInit, OnDestroy {
                 );
                 this.readVersion.set(versionOf(response.headers.get('ETag')));
                 const blob = response.body ?? new Blob();
-                this.ownedObjectUrl = URL.createObjectURL(blob);
-                this.resolvedSourceUrl.set(this.ownedObjectUrl);
+                this.resolvedSourceUrl.set(await dataUrlOf(blob));
             } else if (this.data.context === 'media') {
                 // No versioned read offered: shown from its public URL, and Save stays off (readVersion is null).
                 this.resolvedSourceUrl.set(this.data.asset.originalUrl);
@@ -403,13 +400,6 @@ export class CoolmsImageEditorHostComponent implements OnInit, OnDestroy {
             this.state.set('error');
             this.errorMessage.set('Failed to load image: ' + this.describeError(err));
             this.host?.refused('This image could not be read, so it cannot be edited here.');
-        }
-    }
-
-    ngOnDestroy(): void {
-        if (this.ownedObjectUrl !== null) {
-            URL.revokeObjectURL(this.ownedObjectUrl);
-            this.ownedObjectUrl = null;
         }
     }
 
