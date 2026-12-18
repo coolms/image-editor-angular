@@ -18,6 +18,7 @@ import {
 import { CoolmsImageEditorHostComponent, hostData } from './coolms-image-editor-host.component';
 import { ImageEditorHttpService } from '../services/image-editor-http.service';
 import type { ImageEditorEngine } from '../engine/image-editor-engine.interface';
+import { dataUrlOf } from '../engine/data-url';
 
 /**
  * Drawn in a host page, the image editor is given the file's node as the page read it, draws no bar of its own, tells
@@ -138,5 +139,12 @@ describe('CoolmsImageEditorHost -- drawn in a host page', () => {
         editor.onEngineReady({ hasAlpha: () => false, canUndo: () => false, on: () => undefined } as unknown as ImageEditorEngine);
         expect(host.register).not.toHaveBeenCalled();
         expect(host.refused).toHaveBeenCalledWith(expect.stringContaining('PNG or JPEG'));
+    });
+});
+
+describe('an image given as bytes', () => {
+    it('is drawn from a data: address, which a page allows where it may not allow blob:', async () => {
+        const url = await dataUrlOf(new Blob([new Uint8Array([137, 80, 78, 71])], { type: 'image/png' }));
+        expect(url).toBe('data:image/png;base64,iVBORw==');
     });
 });

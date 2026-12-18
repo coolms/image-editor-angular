@@ -11,6 +11,9 @@ predate this file would be a worse record than not having them.
 
 ## Unreleased
 
+- **An image is drawn from a `data:` address**, not a `blob:` one: a page whose policy allows images from `'self' data:`
+  alone (the Workspace's editors page) showed the editor without its picture.
+
 - **The image editor can be drawn in a host page** (`EDITOR_HOST`), as the document and spreadsheet editors are: the page's bar
   names the file and saves it over the version it opened; read only, the tools are put away. Given the file's node, it reads and
   saves it as File System's dialog does.

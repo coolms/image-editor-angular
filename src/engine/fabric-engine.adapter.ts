@@ -18,6 +18,7 @@ import type {
     EngineEventType, EngineEventHandler, EngineEvents,
 } from './engine-events';
 import { CommandStack } from './command/command-stack';
+import { dataUrlOf } from './data-url';
 import type { EngineCommand } from './command/engine-command.types';
 
 interface FabricEngineCreateOptions {
@@ -166,10 +167,7 @@ export class FabricEngineAdapter implements ImageEditorEngine {
     }
 
     async loadImage(source: string | Blob, name = 'image'): Promise<Size> {
-        const url = typeof source === 'string'
-            ? source
-            : URL.createObjectURL(source);
-        const ownsUrl = typeof source !== 'string';
+        const url = typeof source === 'string' ? source : await dataUrlOf(source);
 
         try {
             const image = await FabricImage.fromURL(url, { crossOrigin: 'anonymous' }, IMAGE_ORIGIN_OPTIONS);
@@ -207,7 +205,7 @@ export class FabricEngineAdapter implements ImageEditorEngine {
             this.emit('activeObjectChanged', { id: null, kind: null });
             return size;
         } finally {
-            if (ownsUrl) URL.revokeObjectURL(url);
+            // A data: address holds nothing to release.
         }
     }
 
