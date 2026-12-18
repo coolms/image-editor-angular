@@ -160,3 +160,10 @@
     display: flex;
     gap: 8px;
 }
+
+/* Drawn in a host page: the page is its whole space, and its bar stands above it. */
+:host(.image-editor-host--hosted) { display: block; width: 100%; height: 100%; }
+:host(.image-editor-host--hosted) .image-editor-host { width: 100%; height: 100%; max-width: none; max-height: none; border-radius: 0; }
+/* Read only: the image is shown, the tools are put away and nothing on the canvas takes a press. */
+:host(.image-editor-host--reading) ::ng-deep :is(coolms-image-editor-tool-rail, coolms-image-editor-top-toolbar, coolms-image-editor-side-panel) { display: none; }
+:host(.image-editor-host--reading) ::ng-deep canvas { pointer-events: none; }

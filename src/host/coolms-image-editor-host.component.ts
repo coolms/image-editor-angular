@@ -22,6 +22,9 @@ import type { ImageEditorEngine } from '../engine/image-editor-engine.interface'
 import {
     CmsSplitButtonComponent,
     ConfirmDialogService,
+    EDITOR_HOST,
+    HostedSaveRefused,
+    type VfsNodeDto,
     EscCoordinatorService,
     type SplitButtonItem,
     ToastService,
@@ -64,6 +67,32 @@ type HostState = 'preparing' | 'editing' | 'saving' | 'error';
  * is verified in every supported browser -- have Save as only: overwriting them would put PNG or JPEG bytes under their
  * name, and an animation or vectors would be lost.
  */
+/**
+ * What the editor is given: a dialog's data as it is, or, drawn in a host page, the file's node as the page read it, which
+ * is read and saved here as File System's dialog does.
+ */
+export function hostData(given: unknown): CoolmsImageEditorHostData {
+    const raw = given as { context?: unknown; node?: VfsNodeDto };
+    if (raw?.context === 'vfs' || raw?.context === 'media' || raw?.node === undefined) return given as CoolmsImageEditorHostData;
+    const node = raw.node;
+    const cut = node.path.replace(/\/+$/, '').lastIndexOf('/');
+    return {
+        context: 'vfs',
+        node: {
+            path: node.path,
+            id: node.id,
+            canWrite: node.permissions?.write ?? false,
+            sourceUrl: `/api/v1/vfs/files/preview?path=${encodeURIComponent(node.path)}`,
+            filename: node.name,
+            mimeType: node.mimeType ?? 'application/octet-stream',
+            parentPath: cut <= 0 ? '/' : node.path.slice(0, cut),
+        },
+    };
+}
+
+/** The kinds the editor writes back in their own format, so edits in place: what a host page opens in it. */
+export const IMAGE_EDITOR_MIMES: readonly string[] = ['image/png', 'image/jpeg'];
+
 export function writtenBackAs(mimeType: string): 'png' | 'jpeg' | null {
     switch (mimeType.toLowerCase()) {
         case 'image/png':
@@ -86,7 +115,9 @@ export function writtenBackAs(mimeType: string): 'png' | 'jpeg' | null {
 })
 export class CoolmsImageEditorHostComponent implements OnInit, OnDestroy {
     private readonly cdkDialog   = inject(Dialog);
-    private readonly dialogRef   = inject<DialogRef<CoolmsImageEditorHostResult>>(DialogRef);
+    private readonly dialogRef   = inject<DialogRef<CoolmsImageEditorHostResult>>(DialogRef, { optional: true });
+    /** Present when drawn in a host page: the page's bar names the file and saves it; this draws the image alone. */
+    protected readonly host      = inject(EDITOR_HOST, { optional: true });
     private readonly editService = inject(ImageEditorHttpService);
     private readonly toast       = inject(ToastService);
     private readonly http        = inject(HttpClient);
@@ -95,7 +126,9 @@ export class CoolmsImageEditorHostComponent implements OnInit, OnDestroy {
     private readonly unsaved     = inject(UnsavedChangesService);
     private readonly destroyRef  = inject(DestroyRef);
 
-    protected readonly data = inject<CoolmsImageEditorHostData>(DIALOG_DATA);
+    protected readonly data = hostData(inject(DIALOG_DATA));
+    /** Read only as the host page's mode says: the tools are put away and the image only shown. */
+    protected readonly reading = computed(() => this.host?.readOnly() ?? false);
 
     /**
      * The file was changed or deleted elsewhere while the editor is open ("the editor says so, from the VFS
@@ -251,6 +284,16 @@ export class CoolmsImageEditorHostComponent implements OnInit, OnDestroy {
         return this.isFullscreen();
     }
 
+    @HostBinding('class.image-editor-host--hosted')
+    get hostedClass(): boolean {
+        return this.host !== null;
+    }
+
+    @HostBinding('class.image-editor-host--reading')
+    get readingClass(): boolean {
+        return this.reading();
+    }
+
     toggleFullscreen(): void {
         this.isFullscreen.update((v) => !v);
     }
@@ -264,6 +307,8 @@ export class CoolmsImageEditorHostComponent implements OnInit, OnDestroy {
      */
     @HostListener('dblclick', ['$event'])
     protected onDblClick(event: MouseEvent): void {
+        // In a host page the page is the editor's whole space.
+        if (this.host !== null) return;
         const target = event.target as HTMLElement | null;
         if (target?.closest('button, a, input, select, textarea, canvas')) return;
         this.toggleFullscreen();
@@ -357,6 +402,7 @@ export class CoolmsImageEditorHostComponent implements OnInit, OnDestroy {
         } catch (err) {
             this.state.set('error');
             this.errorMessage.set('Failed to load image: ' + this.describeError(err));
+            this.host?.refused('This image could not be read, so it cannot be edited here.');
         }
     }
 
@@ -372,7 +418,61 @@ export class CoolmsImageEditorHostComponent implements OnInit, OnDestroy {
         this.engineReadyOk.set(true);
         engine.on('historyStateChanged', () => {
             if (this.lastSaved !== null) this.editedSinceSave.set(true);
+            if (this.hasEdits()) this.host?.changed();
         });
+        this.tellHost();
+    }
+
+    /**
+     * Drawn in a host page: once the image is ready, the page is told it can save, or why it cannot, and saves through
+     * {@link saveOver}.
+     */
+    private tellHost(): void {
+        const host = this.host;
+        if (host === null) return;
+        if (!this.savesInItsOwnFormat()) {
+            host.refused(this.saveFormatNote() ?? 'This image cannot be saved here.');
+            return;
+        }
+        if (this.readVersion() === null) {
+            host.refused('This image was opened without its version, so it is never saved over.');
+            return;
+        }
+        host.register({ save: version => this.saveOver(version), text: () => '' });
+    }
+
+    /**
+     * The image written over the version the host page names (If-Match), answering the version written. A save the
+     * server refuses is thrown with its status, and the page says it; 412 and 404 carry no sentence of their own.
+     */
+    async saveOver(version: string): Promise<string> {
+        const engine = this.engine;
+        const data = this.data;
+        if (engine === null || data.context !== 'vfs') throw new HostedSaveRefused(0, 'The image is still loading.');
+        if (this.contentWantsPng() && writtenBackAs(this.mimeType()) !== 'png') {
+            throw new HostedSaveRefused(0, 'This edit has transparent areas, which a JPEG cannot store.');
+        }
+        this.state.set('saving');
+        try {
+            this.shell?.deactivateActiveTool();
+            const format = this.deriveFormat(this.mimeType(), engine.hasAlpha());
+            const blob = await engine.export(format, 0.92);
+            const written = await this.editService.writeVfsFile({
+                blob, path: data.node.path, overwrite: true, filename: data.node.filename, ifMatch: version,
+            });
+            const next = typeof written.contentHash === 'string' && written.contentHash !== '' ? written.contentHash : version;
+            this.lastSaved = { kind: 'saved', mode: 'overwrite', vfsPath: data.node.path };
+            this.editedSinceSave.set(false);
+            this.readVersion.set(next);
+            return next;
+        } catch (error) {
+            if (error instanceof HostedSaveRefused) throw error;
+            const status = error !== null && typeof error === 'object' ? (error as { status?: unknown }).status : undefined;
+            const code = typeof status === 'number' ? status : 0;
+            throw new HostedSaveRefused(code, code === 412 || code === 404 ? null : 'Save failed: ' + this.describeError(error));
+        } finally {
+            this.state.set('editing');
+        }
     }
 
     /** The split button's menu: Save and close, or Save as. */
@@ -466,13 +566,13 @@ export class CoolmsImageEditorHostComponent implements OnInit, OnDestroy {
 
         const closed: CoolmsImageEditorHostResult = this.lastSaved ?? { kind: 'cancelled' };
         if (!this.hasEdits()) {
-            this.dialogRef.close(closed);
+            this.dialogRef?.close(closed);
 
             return;
         }
 
         this.confirm.confirmDiscard(this.filename()).subscribe((discard) => {
-            if (discard) this.dialogRef.close(closed);
+            if (discard) this.dialogRef?.close(closed);
         });
     }
 
@@ -519,7 +619,7 @@ export class CoolmsImageEditorHostComponent implements OnInit, OnDestroy {
 
             this.toast.success(mode === 'overwrite' ? 'Image saved' : 'New image created');
             if (mode === 'save_as_new' || close) {
-                this.dialogRef.close(result);
+                this.dialogRef?.close(result);
                 return;
             }
             // Saved and still open: the next Save names the version just written.

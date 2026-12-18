@@ -9,6 +9,12 @@ currently serves. Earlier alphas are deliberately not reconstructed: entries are
 in the same commit as the work they describe, and inventing the ones that
 predate this file would be a worse record than not having them.
 
+## Unreleased
+
+- **The image editor can be drawn in a host page** (`EDITOR_HOST`), as the document and spreadsheet editors are: the page's bar
+  names the file and saves it over the version it opened; read only, the tools are put away. Given the file's node, it reads and
+  saves it as File System's dialog does.
+
 ## 2.0.0-alpha.4 -- 2026-10-22
 
 ### Added
