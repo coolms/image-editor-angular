@@ -56,7 +56,7 @@ export { IMAGE_EDITOR_MESSAGES, baseTranslator, catalogueTranslator, type Transl
 export { railModeFrom, DEFAULT_RAIL_MODE, type RailMode, type ToolDefinition, type ToolGroup } from './core/tools';
 
 // CDK Dialog host (beta.3)
-export { CoolmsImageEditorHostComponent } from './host/coolms-image-editor-host.component';
+export { CoolmsImageEditorHostComponent, IMAGE_EDITOR_MIMES, hostData } from './host/coolms-image-editor-host.component';
 export type {
     CoolmsImageEditorHostData,
     CoolmsImageEditorHostResult,

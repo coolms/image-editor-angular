@@ -90,6 +90,9 @@ export function hostData(given: unknown): CoolmsImageEditorHostData {
     };
 }
 
+/** The kinds the editor writes back in their own format, so edits in place: what a host page opens in it. */
+export const IMAGE_EDITOR_MIMES: readonly string[] = ['image/png', 'image/jpeg'];
+
 export function writtenBackAs(mimeType: string): 'png' | 'jpeg' | null {
     switch (mimeType.toLowerCase()) {
         case 'image/png':
