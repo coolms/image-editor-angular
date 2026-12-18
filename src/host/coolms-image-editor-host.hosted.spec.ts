@@ -1,0 +1,142 @@
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
+import { signal, type WritableSignal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Dialog, DIALOG_DATA } from '@angular/cdk/dialog';
+import { of } from 'rxjs';
+import {
+    ConfirmDialogService,
+    EDITOR_HOST,
+    EscCoordinatorService,
+    HostedSaveRefused,
+    ToastService,
+    UnsavedChangesService,
+    type HostedEditor,
+} from '@coolms/ui-angular';
+import { CoolmsImageEditorHostComponent, hostData } from './coolms-image-editor-host.component';
+import { ImageEditorHttpService } from '../services/image-editor-http.service';
+import type { ImageEditorEngine } from '../engine/image-editor-engine.interface';
+
+/**
+ * Drawn in a host page, the image editor is given the file's node as the page read it, draws no bar of its own, tells
+ * the page once the image is ready that it can save (or why it cannot), tells it when the image is edited, and saves
+ * over the version the page names, answering the version written.
+ */
+describe('CoolmsImageEditorHost -- drawn in a host page', () => {
+    const SOURCE = '/api/v1/vfs/files/preview?path=%2Fhome%2Fp%2Fphoto%20one.png';
+    let writes: Mock;
+    let opened: Mock;
+    let host: { readOnly: WritableSignal<boolean>; changed: Mock; refused: Mock; register: Mock };
+    let history: (() => void) | null;
+
+    const node = (mimeType = 'image/png') => ({
+        id: 'n1', path: '/home/p/photo one.png', name: 'photo one.png', type: 'file', mimeType,
+        permissions: { read: true, write: true },
+    });
+
+    function aHost(mimeType = 'image/png'): CoolmsImageEditorHostComponent {
+        writes = vi.fn().mockResolvedValue({ contentHash: 'v2' });
+        opened = vi.fn();
+        history = null;
+        host = { readOnly: signal(false), changed: vi.fn(), refused: vi.fn(), register: vi.fn() };
+        TestBed.configureTestingModule({
+            imports: [CoolmsImageEditorHostComponent],
+            providers: [
+                provideHttpClient(),
+                provideHttpClientTesting(),
+                { provide: DIALOG_DATA, useValue: { node: node(mimeType) } },
+                { provide: EDITOR_HOST, useValue: host },
+                { provide: Dialog, useValue: { open: opened } },
+                { provide: ImageEditorHttpService, useValue: { writeVfsFile: writes } },
+                { provide: ToastService, useValue: { success: () => undefined, error: () => undefined, info: () => undefined } },
+                { provide: ConfirmDialogService, useValue: { confirmDiscard: () => of(true) } },
+                { provide: EscCoordinatorService, useValue: { register: () => () => undefined } },
+                { provide: UnsavedChangesService, useValue: { watch: () => () => undefined } },
+            ],
+        });
+        return TestBed.createComponent(CoolmsImageEditorHostComponent).componentInstance;
+    }
+
+    async function open(editor: CoolmsImageEditorHostComponent, alpha = false): Promise<void> {
+        const opening = editor.ngOnInit();
+        TestBed.inject(HttpTestingController).expectOne(SOURCE).flush(new Blob(['bytes']), { headers: { ETag: '"v1"' } });
+        await opening;
+        editor.onEngineReady({
+            export: async () => new Blob(['edited']),
+            hasAlpha: () => alpha,
+            canUndo: () => true,
+            on: (event: string, handler: () => void) => { if (event === 'historyStateChanged') history = handler; },
+            deactivateActiveTool: () => undefined,
+        } as unknown as ImageEditorEngine);
+    }
+
+    it('reads the node as File System does: its preview, its rights, its folder', () => {
+        expect(hostData({ node: node() })).toEqual({
+            context: 'vfs',
+            node: {
+                path: '/home/p/photo one.png', id: 'n1', canWrite: true, sourceUrl: SOURCE,
+                filename: 'photo one.png', mimeType: 'image/png', parentPath: '/home/p',
+            },
+        });
+        const given = { context: 'media', asset: { uuid: 'a1' } };
+        expect(hostData(given), 'a dialog\'s data is taken as it is').toBe(given);
+    });
+
+    it('draws no bar, no Save and no Close of its own', () => {
+        aHost();
+        const fixture = TestBed.createComponent(CoolmsImageEditorHostComponent);
+        fixture.detectChanges();
+        const page = fixture.nativeElement as HTMLElement;
+        expect(page.querySelector('.image-editor-host__header')).toBeNull();
+        expect(page.querySelector('.image-editor-host__footer')).toBeNull();
+        expect(page.querySelector('[data-test="image-editor-save"]')).toBeNull();
+        expect(page.querySelector('.image-editor-host'), 'the control: the editor itself is drawn').not.toBeNull();
+        TestBed.inject(HttpTestingController).match(() => true);
+    });
+
+    it('registers once the image is ready, and tells the page when it is edited', async () => {
+        const editor = aHost();
+        await open(editor);
+        expect(host.register).toHaveBeenCalledTimes(1);
+        expect(host.refused).not.toHaveBeenCalled();
+        history!();
+        expect(host.changed).toHaveBeenCalled();
+    });
+
+    it('saves over the version the page names, without asking again, and answers the version written', async () => {
+        const editor = aHost();
+        await open(editor);
+        const registered = host.register.mock.calls[0]![0] as HostedEditor;
+
+        await expect(registered.save('v1')).resolves.toBe('v2');
+        expect(writes.mock.lastCall![0]).toEqual(expect.objectContaining({ path: '/home/p/photo one.png', overwrite: true, ifMatch: 'v1' }));
+        expect(opened, 'the bar\'s Save is the question; no dialog asks again').not.toHaveBeenCalled();
+        expect(editor.state()).toBe('editing');
+    });
+
+    it('a save the server refuses is thrown with its status; saved meanwhile carries no sentence of its own', async () => {
+        const editor = aHost();
+        await open(editor);
+        const registered = host.register.mock.calls[0]![0] as HostedEditor;
+        writes.mockRejectedValueOnce({ status: 412 });
+        await expect(registered.save('v1')).rejects.toEqual(new HostedSaveRefused(412, null));
+        writes.mockRejectedValueOnce({ status: 403 });
+        await expect(registered.save('v1')).rejects.toEqual(new HostedSaveRefused(403, 'Save failed: permission denied (403)'));
+        expect(editor.state()).toBe('editing');
+    });
+
+    it('an image it cannot write back in its own format is only shown, with the reason', async () => {
+        const editor = aHost('image/gif');
+        TestBed.inject(HttpTestingController).match(() => true);
+        const opening = editor.ngOnInit();
+        TestBed.inject(HttpTestingController)
+            .expectOne('/api/v1/vfs/files/preview?path=%2Fhome%2Fp%2Fphoto%20one.png')
+            .flush(new Blob(['bytes']), { headers: { ETag: '"v1"' } });
+        await opening;
+        editor.onEngineReady({ hasAlpha: () => false, canUndo: () => false, on: () => undefined } as unknown as ImageEditorEngine);
+        expect(host.register).not.toHaveBeenCalled();
+        expect(host.refused).toHaveBeenCalledWith(expect.stringContaining('PNG or JPEG'));
+    });
+});

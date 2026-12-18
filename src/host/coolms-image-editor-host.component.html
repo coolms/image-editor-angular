@@ -1,4 +1,6 @@
 <div class="image-editor-host">
+    <!-- In a host page its bar names the file, saves it and closes it. -->
+    @if (host === null) {
     <header class="image-editor-host__header">
         <div class="image-editor-host__title">
             <i class="bi bi-image"></i>
@@ -24,6 +26,7 @@
             </button>
         </div>
     </header>
+    }
     @if (changedElsewhere(); as change) {
         <div class="image-editor-host__notice" role="status">
             <i class="bi bi-exclamation-triangle"></i>
@@ -62,6 +65,7 @@
         }
     </div>
 
+    @if (host === null) {
     <footer class="image-editor-host__footer">
         <button type="button"
                 class="cms-btn"
@@ -81,4 +85,5 @@
                               (chosen)="onSaveMenu($event)" />
         </div>
     </footer>
+    }
 </div>
