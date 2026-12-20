@@ -11,6 +11,9 @@ predate this file would be a worse record than not having them.
 
 ## Unreleased
 
+- **The image editor fills the page it is drawn in**: hosted, it has no width or height cap of its own (the dialog's
+  1600 x 900 is the dialog's alone), so a wide page leaves no strip beside it.
+
 - **An image is drawn from a `data:` address**, not a `blob:` one: a page whose policy allows images from `'self' data:`
   alone (the Workspace's editors page) showed the editor without its picture.
 
