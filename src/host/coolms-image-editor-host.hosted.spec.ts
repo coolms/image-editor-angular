@@ -97,6 +97,21 @@ describe('CoolmsImageEditorHost -- drawn in a host page', () => {
         TestBed.inject(HttpTestingController).match(() => true);
     });
 
+    it('fills the area it is placed in, however wide: no width or height cap of its own', () => {
+        aHost();
+        const fixture = TestBed.createComponent(CoolmsImageEditorHostComponent);
+        // A page wider than the dialog ever is (the dialog stops at 1600 x 900).
+        const area = document.createElement('div');
+        area.style.cssText = 'width: 2560px; height: 1300px; display: block';
+        document.body.appendChild(area);
+        area.appendChild(fixture.nativeElement as HTMLElement);
+        fixture.detectChanges();
+        const drawn = (fixture.nativeElement as HTMLElement).getBoundingClientRect();
+        expect([drawn.width, drawn.height]).toEqual([2560, 1300]);
+        area.remove();
+        TestBed.inject(HttpTestingController).match(() => true);
+    });
+
     it('registers once the image is ready, and tells the page when it is edited', async () => {
         const editor = aHost();
         await open(editor);
