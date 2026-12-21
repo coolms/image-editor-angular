@@ -54,6 +54,12 @@ export class ImageEditorStateService {
      */
     readonly fitZoom       = signal<number>(1);
     /**
+     * Whether the person has chosen the zoom (a zoom button, the wheel, a pinch). Until they have, the picture follows
+     * its area: a fit worked out while the area was still being laid out (a dialog opening, a phone's first frame) is
+     * redone when the area takes its real size, instead of leaving a 3000px photo drawn at 5%.
+     */
+    readonly zoomChosen    = signal<boolean>(false);
+    /**
      * Hand-tool toggle. When true, mouse-down + drag on the canvas
      * pans the viewport instead of doing nothing. The cursor swaps
      * to grab / grabbing via canvas-mount's class bindings.
@@ -234,6 +240,12 @@ export class ImageEditorStateService {
     private static readonly ZOOM_STEP = 1.25;
 
     setZoom(scale: number): void {
+        this.zoomChosen.set(true);
+        this.applyZoom(scale);
+    }
+
+    /** The zoom, clamped, on the engine and in the state; nobody's choice by itself. */
+    private applyZoom(scale: number): void {
         const engine = this.engineInstance();
         if (engine === null) return;
         const clamped = Math.min(
@@ -242,6 +254,42 @@ export class ImageEditorStateService {
         );
         engine.setZoom(clamped);
         this.currentZoom.set(clamped);
+    }
+
+    /** The zoom's range, for a gesture that works the view out itself. */
+    readonly zoomLimits = { min: ImageEditorStateService.ZOOM_MIN, max: ImageEditorStateService.ZOOM_MAX } as const;
+
+    /** The view a pinch came to: its zoom and where the picture's origin sits. The person's choice. */
+    setView(view: { readonly zoom: number; readonly offset: { readonly x: number; readonly y: number } }): void {
+        const engine = this.engineInstance();
+        if (engine === null) return;
+        this.zoomChosen.set(true);
+        const zoom = Math.min(ImageEditorStateService.ZOOM_MAX, Math.max(ImageEditorStateService.ZOOM_MIN, view.zoom));
+        engine.setZoom(zoom);
+        engine.setPanOffset(view.offset);
+        this.currentZoom.set(zoom);
+    }
+
+    /** The view now, as a gesture starts from it; null with no engine. */
+    view(): { readonly zoom: number; readonly offset: { readonly x: number; readonly y: number } } | null {
+        const engine = this.engineInstance();
+        return engine === null ? null : { zoom: this.currentZoom(), offset: engine.getPanOffset() };
+    }
+
+    /**
+     * A double tap: from the fitted picture to its own size (100%), the tapped point staying under the finger; from any
+     * other zoom back to fitting.
+     */
+    toggleFitAndActualSize(point: { readonly x: number; readonly y: number }): void {
+        const now = this.view();
+        if (now === null) return;
+        const fit = this.fitZoom();
+        if (Math.abs(now.zoom - fit) > fit * 0.01) {
+            this.resetZoom();
+            return;
+        }
+        const held = { x: (point.x - now.offset.x) / now.zoom, y: (point.y - now.offset.y) / now.zoom };
+        this.setView({ zoom: 1, offset: { x: point.x - held.x, y: point.y - held.y } });
     }
 
     zoomIn():  void { this.setZoom(this.currentZoom() * ImageEditorStateService.ZOOM_STEP); }
@@ -257,6 +305,7 @@ export class ImageEditorStateService {
         const fit = this.fitZoom();
         engine.setZoom(fit);
         this.currentZoom.set(fit);
+        this.zoomChosen.set(false);
     }
 
     /**
@@ -272,7 +321,8 @@ export class ImageEditorStateService {
         if (engine === null) return;
         const fit = engine.getFitZoom(viewportSize);
         this.fitZoom.set(fit);
-        this.setZoom(fit);
+        this.applyZoom(fit);
+        this.zoomChosen.set(false);
     }
 
     /**
@@ -325,6 +375,7 @@ export class ImageEditorStateService {
         const fit = this.fitZoom();
         engine.setZoom(fit);
         this.currentZoom.set(fit);
+        this.zoomChosen.set(false);
     }
 
     private attachEngineListeners(engine: ImageEditorEngine): void {
