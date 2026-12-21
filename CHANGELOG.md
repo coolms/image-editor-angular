@@ -11,6 +11,7 @@ predate this file would be a worse record than not having them.
 
 ## Unreleased
 
+- **A picture fits its area until the person zooms**: a fit worked out while the area was still being laid out (a dialog opening, a phone's first frame) is redone when the area takes its real size, so a phone photo no longer opens at 5% in the middle of the canvas. A zoom the person chose (a zoom button, the wheel, a pinch) is kept on a resize, as before; Reset and the "%" button return to fitting.
 - **The image editor fills the page it is drawn in**: hosted, it has no width or height cap of its own (the dialog's
   1600 x 900 is the dialog's alone), so a wide page leaves no strip beside it.
 

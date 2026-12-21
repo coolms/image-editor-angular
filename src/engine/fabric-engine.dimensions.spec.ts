@@ -1,4 +1,5 @@
 import { FabricEngineAdapter } from './fabric-engine.adapter';
+import { ImageEditorStateService } from '../services/image-editor-state.service';
 
 /** A plain image of the given size, as a PNG blob. */
 async function anImage(width: number, height: number): Promise<Blob> {
@@ -64,4 +65,44 @@ describe('FabricEngineAdapter -- a saved image keeps the original\'s dimensions'
             expect([saved.width, saved.height]).toEqual([640, 480]);
         }, ROUND_TRIP_MS);
     }
+});
+
+/**
+ * The picture fits its area until the person chooses a zoom. A phone's photo opened in a dialog was drawn at 5%: the fit
+ * was worked out while the area was still being laid out, and a later resize only updated the stored fit.
+ */
+describe('the picture keeps fitting its area until the person zooms', () => {
+    function stateWith(fitFor: (width: number) => number): { state: ImageEditorStateService; zoom: () => number } {
+        let zoom = 1;
+        const engine = {
+            getFitZoom: (size: { width: number; height: number }) => fitFor(size.width),
+            setZoom: (scale: number) => { zoom = scale; },
+            resetZoom: () => { zoom = 1; },
+        };
+        const state = new ImageEditorStateService();
+        (state as unknown as { engineInstance: { set(value: unknown): void } }).engineInstance.set(engine);
+        return { state, zoom: () => zoom };
+    }
+
+    it('is nobody\'s choice after a fit, and the person\'s after a zoom button, until the zoom is reset', () => {
+        const { state } = stateWith((width) => width / 2448);
+        state.applyFitZoom({ width: 40, height: 60 });
+        expect(state.zoomChosen()).toBe(false);
+
+        state.zoomIn();
+        expect(state.zoomChosen()).toBe(true);
+
+        state.resetZoom();
+        expect(state.zoomChosen()).toBe(false);
+    });
+
+    it('fits again at the real size, as the area grows, while nobody has chosen a zoom', () => {
+        const { state, zoom } = stateWith((width) => width / 2448);
+        state.applyFitZoom({ width: 40, height: 60 });
+        expect(zoom()).toBe(0.05);
+
+        state.applyFitZoom({ width: 400, height: 600 });
+        expect(zoom()).toBeCloseTo(400 / 2448, 5);
+        expect(state.zoomChosen()).toBe(false);
+    });
 });

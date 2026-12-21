@@ -123,6 +123,13 @@ export class CanvasMountComponent implements OnInit, OnDestroy {
                 // backstore so viewport zoom stays the only scale knob.
                 // Toast UI adapter's setCanvasDimensions is a no-op,
                 // so this call is safe to make unconditionally.
+                if (viewport.width === 0 || viewport.height === 0) return;
+                // Until the person has chosen a zoom the picture keeps fitting its area, so a fit worked out
+                // against a half-laid-out area is redone at the real size. A zoom they chose is kept.
+                if (!this.state.zoomChosen()) {
+                    this.ngZone.run(() => this.refit());
+                    return;
+                }
                 this.state.engine()?.setCanvasDimensions(viewport);
                 this.ngZone.run(() => {
                     this.state.recalculateFitZoom(viewport);
