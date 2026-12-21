@@ -157,13 +157,13 @@ export class CanvasMountComponent implements OnInit, OnDestroy {
             const points = pointsOf(event);
             if (points.length === 2) {
                 const view = this.state.view();
-                pinch = view === null ? null : startPinch(view, points[0]!, points[1]!);
+                pinch = view === null ? null : startPinch(view, points[0], points[1]);
                 lastTap = null;
                 if (pinch !== null && event.cancelable) event.preventDefault();
                 return;
             }
             if (points.length === 1 && !pinch) {
-                const tap = { at: event.timeStamp, point: points[0]! };
+                const tap = { at: event.timeStamp, point: points[0] };
                 if (isDoubleTap(lastTap, tap)) {
                     lastTap = null;
                     if (event.cancelable) event.preventDefault();
@@ -177,7 +177,7 @@ export class CanvasMountComponent implements OnInit, OnDestroy {
             const points = pointsOf(event);
             if (pinch === null || points.length !== 2) return;
             if (event.cancelable) event.preventDefault();
-            const view = pinchedView(pinch, points[0]!, points[1]!, this.state.zoomLimits.min, this.state.zoomLimits.max);
+            const view = pinchedView(pinch, points[0], points[1], this.state.zoomLimits.min, this.state.zoomLimits.max);
             this.ngZone.run(() => this.state.setView(view));
         };
         const end = (event: TouchEvent): void => {
