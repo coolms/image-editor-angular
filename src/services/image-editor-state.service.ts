@@ -256,6 +256,42 @@ export class ImageEditorStateService {
         this.currentZoom.set(clamped);
     }
 
+    /** The zoom's range, for a gesture that works the view out itself. */
+    readonly zoomLimits = { min: ImageEditorStateService.ZOOM_MIN, max: ImageEditorStateService.ZOOM_MAX } as const;
+
+    /** The view a pinch came to: its zoom and where the picture's origin sits. The person's choice. */
+    setView(view: { readonly zoom: number; readonly offset: { readonly x: number; readonly y: number } }): void {
+        const engine = this.engineInstance();
+        if (engine === null) return;
+        this.zoomChosen.set(true);
+        const zoom = Math.min(ImageEditorStateService.ZOOM_MAX, Math.max(ImageEditorStateService.ZOOM_MIN, view.zoom));
+        engine.setZoom(zoom);
+        engine.setPanOffset(view.offset);
+        this.currentZoom.set(zoom);
+    }
+
+    /** The view now, as a gesture starts from it; null with no engine. */
+    view(): { readonly zoom: number; readonly offset: { readonly x: number; readonly y: number } } | null {
+        const engine = this.engineInstance();
+        return engine === null ? null : { zoom: this.currentZoom(), offset: engine.getPanOffset() };
+    }
+
+    /**
+     * A double tap: from the fitted picture to its own size (100%), the tapped point staying under the finger; from any
+     * other zoom back to fitting.
+     */
+    toggleFitAndActualSize(point: { readonly x: number; readonly y: number }): void {
+        const now = this.view();
+        if (now === null) return;
+        const fit = this.fitZoom();
+        if (Math.abs(now.zoom - fit) > fit * 0.01) {
+            this.resetZoom();
+            return;
+        }
+        const held = { x: (point.x - now.offset.x) / now.zoom, y: (point.y - now.offset.y) / now.zoom };
+        this.setView({ zoom: 1, offset: { x: point.x - held.x, y: point.y - held.y } });
+    }
+
     zoomIn():  void { this.setZoom(this.currentZoom() * ImageEditorStateService.ZOOM_STEP); }
     zoomOut(): void { this.setZoom(this.currentZoom() / ImageEditorStateService.ZOOM_STEP); }
 

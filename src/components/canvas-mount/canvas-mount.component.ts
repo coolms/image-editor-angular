@@ -3,6 +3,7 @@ import {
     NgZone, OnDestroy, OnInit, ViewChild, effect, inject,
 } from '@angular/core';
 import { ImageEditorStateService } from '../../services/image-editor-state.service';
+import { isDoubleTap, pinchedView, startPinch, type CanvasPoint, type PinchStart } from '../../core/pinch';
 
 /**
  * Canvas container. The shell mounts the engine into the inner
@@ -136,11 +137,69 @@ export class CanvasMountComponent implements OnInit, OnDestroy {
                 });
             });
             this.resizeObs.observe(this.containerRef.nativeElement);
+            this.followTouches(this.containerRef.nativeElement);
         });
     }
 
+    /**
+     * Two fingers on the canvas zoom the picture, not the page, the point between them held there; a double tap goes
+     * from fitted to the picture's own size and back. One finger stays the canvas's own (select, move, draw). Listened
+     * outside Angular's zone, as the resize is.
+     */
+    private followTouches(el: HTMLElement): void {
+        let pinch: PinchStart | null = null;
+        let lastTap: { at: number; point: CanvasPoint } | null = null;
+        const pointsOf = (event: TouchEvent): CanvasPoint[] => {
+            const box = el.getBoundingClientRect();
+            return Array.from(event.touches, (touch) => ({ x: touch.clientX - box.left, y: touch.clientY - box.top }));
+        };
+        const start = (event: TouchEvent): void => {
+            const points = pointsOf(event);
+            if (points.length === 2) {
+                const view = this.state.view();
+                pinch = view === null ? null : startPinch(view, points[0]!, points[1]!);
+                lastTap = null;
+                if (pinch !== null && event.cancelable) event.preventDefault();
+                return;
+            }
+            if (points.length === 1 && !pinch) {
+                const tap = { at: event.timeStamp, point: points[0]! };
+                if (isDoubleTap(lastTap, tap)) {
+                    lastTap = null;
+                    if (event.cancelable) event.preventDefault();
+                    this.ngZone.run(() => this.state.toggleFitAndActualSize(tap.point));
+                    return;
+                }
+                lastTap = tap;
+            }
+        };
+        const move = (event: TouchEvent): void => {
+            const points = pointsOf(event);
+            if (pinch === null || points.length !== 2) return;
+            if (event.cancelable) event.preventDefault();
+            const view = pinchedView(pinch, points[0]!, points[1]!, this.state.zoomLimits.min, this.state.zoomLimits.max);
+            this.ngZone.run(() => this.state.setView(view));
+        };
+        const end = (event: TouchEvent): void => {
+            if (event.touches.length < 2) pinch = null;
+        };
+        el.addEventListener('touchstart', start, { passive: false });
+        el.addEventListener('touchmove', move, { passive: false });
+        el.addEventListener('touchend', end);
+        el.addEventListener('touchcancel', end);
+        this.stopTouches = () => {
+            el.removeEventListener('touchstart', start);
+            el.removeEventListener('touchmove', move);
+            el.removeEventListener('touchend', end);
+            el.removeEventListener('touchcancel', end);
+        };
+    }
+
+    private stopTouches?: () => void;
+
     ngOnDestroy(): void {
         this.resizeObs?.disconnect();
+        this.stopTouches?.();
     }
 
     getContainerElement(): HTMLElement {

@@ -30,6 +30,9 @@
     overflow: hidden;
 
     &__container {
+        /* Two fingers are the picture's (pinch zooms it, not the page) and a double tap is the editor's: the browser
+         * takes no gesture of its own here. */
+        touch-action: none;
         position: absolute;
         inset: 0;
         /* Centre the fabric canvas wrapper within our viewport.
