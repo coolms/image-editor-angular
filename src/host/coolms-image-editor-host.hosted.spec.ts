@@ -74,8 +74,8 @@ describe('CoolmsImageEditorHost -- drawn in a host page', () => {
         });
     }
 
-    const engine = (alpha: boolean): ImageEditorEngine => ({
-        export: async () => new Blob(['edited']),
+    const engine = (alpha: boolean, taking: () => void = () => undefined): ImageEditorEngine => ({
+        export: async () => { taking(); return new Blob(['edited']); },
         hasAlpha: () => alpha,
         canUndo: () => true,
         on: (event: string, handler: () => void) => { if (event === 'historyStateChanged') history = handler; },
@@ -101,11 +101,11 @@ describe('CoolmsImageEditorHost -- drawn in a host page', () => {
         return { fixture, tool: found()! };
     }
 
-    async function open(editor: CoolmsImageEditorHostComponent, alpha = false): Promise<void> {
+    async function open(editor: CoolmsImageEditorHostComponent, alpha = false, taking?: () => void): Promise<void> {
         const opening = editor.ngOnInit();
         TestBed.inject(HttpTestingController).expectOne(SOURCE).flush(new Blob(['bytes']), { headers: { ETag: '"v1"' } });
         await opening;
-        editor.onEngineReady(engine(alpha));
+        editor.onEngineReady(engine(alpha, taking));
     }
 
     it('reads the node as File System does: its preview, its rights, its folder', () => {
@@ -206,6 +206,21 @@ describe('CoolmsImageEditorHost -- drawn in a host page', () => {
         host.readOnly.set(false);
         fixture.detectChanges();
         expect(host.changed).toHaveBeenCalledTimes(1);
+    });
+
+    it('typing that ends as the picture is taken is in it: the page hears nothing, and hears of an edit after it', async () => {
+        const editor = aHost();
+        await open(editor, false, () => history!());
+        const save = (host.register.mock.calls[0]![0] as HostedEditor).save;
+        await save('v1');
+        expect(host.changed).not.toHaveBeenCalled();
+
+        writes.mockImplementation(async () => {
+            history!();
+            return { contentHash: 'v3' };
+        });
+        await save('v2');
+        expect(host.changed, 'made while the picture was on its way').toHaveBeenCalledTimes(1);
     });
 
     it('all of it saved, going back to editing tells the page nothing', async () => {
