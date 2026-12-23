@@ -308,7 +308,8 @@ export interface ImageEditorEngine {
 
     /**
      * Render the current canvas as a Blob. `format` defaults to 'png';
-     * `quality` (0..1) applies to lossy formats only.
+     * `quality` (0..1) applies to lossy formats only. The picture is taken at the call, typing that is going on included
+     * (it ends there); what is edited before the promise answers is not in it.
      */
     export(format?: 'png' | 'jpeg' | 'webp', quality?: number): Promise<Blob>;
 

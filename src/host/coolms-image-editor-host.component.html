@@ -41,6 +41,7 @@
     <div class="image-editor-host__body">
         @if (resolvedSourceUrl(); as src) {
             <coolms-image-editor
+                [attr.inert]="state() === 'saving' ? '' : null"
                 [sourceUrl]="src"
                 [sourceFilename]="filename()"
                 (engineReady)="onEngineReady($event)"

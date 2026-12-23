@@ -11,6 +11,13 @@ predate this file would be a worse record than not having them.
 
 ## Unreleased
 
+- **Typing in a text on the picture is an edit**: words typed where the text stands were no step of the history. Undo took
+  the whole text away, and after a save they counted as saved: closing asked nothing, and a page offered no Save.
+- **A slider's change stays on the picture it was saved with**: moved and not applied, it went into the file, and then off
+  the screen, so the next save lost it.
+- **Nothing is taken as saved that was not**: while a save is on its way the tools take no key either. An edit made all the
+  same stays unsaved, and a page that holds the editor is told so when it goes back to editing.
+
 - **Two fingers zoom the picture, not the page; a double tap goes from fitted to 100% and back**: the point between the fingers stays between them, and the tapped point stays under the finger. One finger stays the canvas's own. The canvas takes no browser gesture of its own (`touch-action: none`).
 - **A picture fits its area until the person zooms**: a fit worked out while the area was still being laid out (a dialog opening, a phone's first frame) is redone when the area takes its real size, so a phone photo no longer opens at 5% in the middle of the canvas. A zoom the person chose (a zoom button, the wheel, a pinch) is kept on a resize, as before; Reset and the "%" button return to fitting.
 - **The image editor fills the page it is drawn in**: hosted, it has no width or height cap of its own (the dialog's

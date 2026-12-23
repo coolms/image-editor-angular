@@ -36,6 +36,7 @@ export class ImageEditorStateService {
     readonly canRedo       = signal<boolean>(false);
     /** The active tool's id, set from the tool rail or a tool's shortcut; null when none is. */
     readonly activeTool    = signal<string | null>(null);
+    private closedForSave = false;
     readonly errorMessage  = signal<string | null>(null);
     /**
      * Viewport zoom level, where 1.0 = 100%. Mirrors the engine's
@@ -214,7 +215,22 @@ export class ImageEditorStateService {
     }
 
     setActiveTool(toolId: string | null): void {
+        this.closedForSave = false;
         this.activeTool.set(toolId);
+    }
+
+    /** The active tool closed because the picture is saved: see {@link keepsPreview}. */
+    closeToolForSave(): void {
+        this.closedForSave = true;
+        this.activeTool.set(null);
+    }
+
+    /**
+     * Whether a closing tool leaves on the picture the change it shows but was not told to apply: when it closes for a
+     * save, since the saved picture has it. Closed by the person, the change is taken back.
+     */
+    get keepsPreview(): boolean {
+        return this.closedForSave;
     }
 
     /**

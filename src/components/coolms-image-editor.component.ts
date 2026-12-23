@@ -233,14 +233,15 @@ export class CoolmsImageEditorComponent implements AfterViewInit, OnDestroy {
      * crop). Setting `activeTool` to `null` destroys the properties
      * component, whose `ngOnDestroy` runs the tool's deactivation
      * (e.g., `exitCropMode()`) -- so the export captures clean canvas
-     * pixels with no overlay.
+     * pixels with no overlay. A slider's change not applied yet stays on the
+     * picture, which is saved with it.
      *
      * The adapter's `exportDataUrl()` also defensively calls
      * `stopDrawingMode()`, but doing it here too makes the
      * higher-level intent obvious in the host's save flow.
      */
     deactivateActiveTool(): void {
-        this.state.setActiveTool(null);
+        this.state.closeToolForSave();
     }
 
     /**

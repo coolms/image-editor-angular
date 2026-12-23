@@ -1,7 +1,7 @@
 import {
     ChangeDetectionStrategy, Component, DestroyRef, HostBinding, HostListener,
     OnInit, ViewChild,
-    computed, effect, inject, signal,
+    computed, effect, inject, signal, untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -244,8 +244,10 @@ export class CoolmsImageEditorHostComponent implements OnInit {
     ]);
     /** The last save made while the editor stayed open: handed to the caller when the editor closes. */
     private lastSaved: CoolmsImageEditorHostResult | null = null;
-    /** Set by any edit after a save that kept the editor open; the next save clears it. */
+    /** Set by any edit after a save that kept the editor open; the next save leaves of it what it did not take. */
     private readonly editedSinceSave = signal<boolean>(false);
+    /** An edit made since the running save took the picture: the file does not have it. */
+    private editedWhileSaving = false;
     /** The overwrite was confirmed once; a later Save in the same session does not ask again. */
     private overwriteConfirmed = false;
     /** A change event heard while a save was running: judged once the save's own version is known. */
@@ -331,6 +333,15 @@ export class CoolmsImageEditorHostComponent implements OnInit {
         // stops voting.
         this.destroyRef.onDestroy(this.unsaved.watch(this, () => this.hasEdits()));
 
+        // A page takes the image as saved after every save and turns to reading. Back at editing with something unsaved, it
+        // is told so again.
+        const host = this.host;
+        if (host !== null) {
+            effect(() => {
+                if (!host.readOnly() && this.editedSinceSave()) untracked(() => host.changed());
+            });
+        }
+
         // ESC while fullscreen exits fullscreen. No-op outside
         // fullscreen -- the dialog stays open until Close X / Cancel
         // (per Decision 1: editor had no ESC handler before, and
@@ -407,6 +418,7 @@ export class CoolmsImageEditorHostComponent implements OnInit {
         this.engine = engine;
         this.engineReadyOk.set(true);
         engine.on('historyStateChanged', () => {
+            this.editedWhileSaving = true;
             if (this.lastSaved !== null) this.editedSinceSave.set(true);
             if (this.hasEdits()) this.host?.changed();
         });
@@ -446,13 +458,13 @@ export class CoolmsImageEditorHostComponent implements OnInit {
         try {
             this.shell?.deactivateActiveTool();
             const format = this.deriveFormat(this.mimeType(), engine.hasAlpha());
-            const blob = await engine.export(format, 0.92);
+            const blob = await this.taken(engine, format);
             const written = await this.editService.writeVfsFile({
                 blob, path: data.node.path, overwrite: true, filename: data.node.filename, ifMatch: version,
             });
             const next = typeof written.contentHash === 'string' && written.contentHash !== '' ? written.contentHash : version;
             this.lastSaved = { kind: 'saved', mode: 'overwrite', vfsPath: data.node.path };
-            this.editedSinceSave.set(false);
+            this.editedSinceSave.set(this.editedWhileSaving);
             this.readVersion.set(next);
             return next;
         } catch (error) {
@@ -575,6 +587,13 @@ export class CoolmsImageEditorHostComponent implements OnInit {
         return this.engine?.canUndo() ?? false;
     }
 
+    /** The picture as it is now, for a save. The engine takes it before it answers: an edit said from here on is not in it. */
+    private taken(engine: ImageEditorEngine, format: 'png' | 'jpeg'): Promise<Blob> {
+        const picture = engine.export(format, 0.92);
+        this.editedWhileSaving = false;
+        return picture;
+    }
+
     /** A change heard from the VFS: deleted, or a version that is not the one this editor holds. */
     private judgeChange(change: { readonly kind: string; readonly version?: string | null }): void {
         if (change.kind === 'deleted') {
@@ -601,7 +620,7 @@ export class CoolmsImageEditorHostComponent implements OnInit {
             this.shell?.deactivateActiveTool();
 
             const format = this.deriveFormat(this.mimeType(), engine.hasAlpha());
-            const blob   = await engine.export(format, 0.92);
+            const blob   = await this.taken(engine, format);
 
             const result = this.data.context === 'media'
                 ? await this.saveMedia(this.data, mode, blob, filename, format)
@@ -614,7 +633,7 @@ export class CoolmsImageEditorHostComponent implements OnInit {
             }
             // Saved and still open: the next Save names the version just written.
             this.lastSaved = result;
-            this.editedSinceSave.set(false);
+            this.editedSinceSave.set(this.editedWhileSaving);
             this.readVersion.set(await this.versionAfterSave());
             this.state.set('editing');
             const heard = this.heardWhileSaving;

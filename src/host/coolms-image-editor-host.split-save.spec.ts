@@ -82,12 +82,13 @@ describe('CoolmsImageEditorHost -- the split Save', () => {
         return TestBed.createComponent(CoolmsImageEditorHostComponent).componentInstance;
     }
 
-    async function open(host: CoolmsImageEditorHostComponent): Promise<void> {
+    /** `taking` runs while the engine takes the picture for a save. */
+    async function open(host: CoolmsImageEditorHostComponent, taking: () => void = () => undefined): Promise<void> {
         const opening = host.ngOnInit();
         TestBed.inject(HttpTestingController).expectOne(SOURCE).flush(new Blob(['bytes']), { headers: { ETag: '"v1"' } });
         await opening;
         host.onEngineReady({
-            export: async () => new Blob(['edited']),
+            export: async () => { taking(); return new Blob(['edited']); },
             hasAlpha: () => false,
             canUndo: () => undoable,
             on: (event: string, handler: () => void) => { if (event === 'historyStateChanged') history = handler; },
@@ -154,6 +155,37 @@ describe('CoolmsImageEditorHost -- the split Save', () => {
         edited.onCancel();
         expect(askedAgain).toHaveBeenCalled();
         expect(closed).not.toHaveBeenCalled();
+    });
+
+    it('an edit made while a save is on its way is not in it: Cancel asks', async () => {
+        const host = aHost();
+        await open(host);
+        writes.mockImplementationOnce(async () => {
+            history!();
+            return { contentHash: 'v2' };
+        });
+        await host.onSave();
+        discard = false;
+        const asked = vi.spyOn(TestBed.inject(ConfirmDialogService), 'confirmDiscard');
+        host.onCancel();
+        expect(asked).toHaveBeenCalled();
+        expect(closed).not.toHaveBeenCalled();
+
+        // The next save takes it.
+        await host.onSave();
+        host.onCancel();
+        expect(closed).toHaveBeenCalledTimes(1);
+    });
+
+    it('what the engine says while it takes the picture is in it: Cancel asks nothing', async () => {
+        const host = aHost();
+        await open(host, () => history!());
+        await host.onSave();
+        await host.onSave();
+        const asked = vi.spyOn(TestBed.inject(ConfirmDialogService), 'confirmDiscard');
+        host.onCancel();
+        expect(asked).not.toHaveBeenCalled();
+        expect(closed).toHaveBeenCalledTimes(1);
     });
 
     it('a refused Save says why, and Save and close says the same in the menu', async () => {

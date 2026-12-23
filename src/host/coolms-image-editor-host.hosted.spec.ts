@@ -1,7 +1,7 @@
 import { vi } from 'vitest';
 import type { Mock } from 'vitest';
-import { signal, type WritableSignal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { Component, input, output, signal, type WritableSignal } from '@angular/core';
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Dialog, DIALOG_DATA } from '@angular/cdk/dialog';
@@ -15,10 +15,20 @@ import {
     UnsavedChangesService,
     type HostedEditor,
 } from '@coolms/ui-angular';
+import { CoolmsImageEditorComponent } from '../components/coolms-image-editor.component';
 import { CoolmsImageEditorHostComponent, hostData } from './coolms-image-editor-host.component';
 import { ImageEditorHttpService } from '../services/image-editor-http.service';
 import type { ImageEditorEngine } from '../engine/image-editor-engine.interface';
 import { dataUrlOf } from '../engine/data-url';
+
+/** The editor's place taken by one tool, so the page around it is what is tested. */
+@Component({ selector: 'coolms-image-editor', template: '<button type="button">Rotate</button>' })
+class OneToolComponent {
+    readonly sourceUrl = input<string>();
+    readonly sourceFilename = input<string>();
+    readonly engineReady = output<ImageEditorEngine>();
+    readonly failed = output<Error>();
+}
 
 /**
  * Drawn in a host page, the image editor is given the file's node as the page read it, draws no bar of its own, tells
@@ -38,6 +48,11 @@ describe('CoolmsImageEditorHost -- drawn in a host page', () => {
     });
 
     function aHost(mimeType = 'image/png'): CoolmsImageEditorHostComponent {
+        configure(mimeType);
+        return TestBed.createComponent(CoolmsImageEditorHostComponent).componentInstance;
+    }
+
+    function configure(mimeType = 'image/png'): void {
         writes = vi.fn().mockResolvedValue({ contentHash: 'v2' });
         opened = vi.fn();
         history = null;
@@ -57,20 +72,40 @@ describe('CoolmsImageEditorHost -- drawn in a host page', () => {
                 { provide: UnsavedChangesService, useValue: { watch: () => () => undefined } },
             ],
         });
-        return TestBed.createComponent(CoolmsImageEditorHostComponent).componentInstance;
+    }
+
+    const engine = (alpha: boolean): ImageEditorEngine => ({
+        export: async () => new Blob(['edited']),
+        hasAlpha: () => alpha,
+        canUndo: () => true,
+        on: (event: string, handler: () => void) => { if (event === 'historyStateChanged') history = handler; },
+        deactivateActiveTool: () => undefined,
+    } as unknown as ImageEditorEngine);
+
+    /** The editor drawn, with one tool in it, and its image read. */
+    async function drawn(): Promise<{ fixture: ComponentFixture<CoolmsImageEditorHostComponent>; tool: HTMLButtonElement }> {
+        configure();
+        TestBed.overrideComponent(CoolmsImageEditorHostComponent, {
+            remove: { imports: [CoolmsImageEditorComponent] }, add: { imports: [OneToolComponent] },
+        });
+        const fixture = TestBed.createComponent(CoolmsImageEditorHostComponent);
+        fixture.detectChanges();
+        TestBed.inject(HttpTestingController).expectOne(SOURCE).flush(new Blob(['bytes']), { headers: { ETag: '"v1"' } });
+        const found = (): HTMLButtonElement | null => (fixture.nativeElement as HTMLElement).querySelector('coolms-image-editor button');
+        await vi.waitFor(() => {
+            fixture.detectChanges();
+            expect(found()).not.toBeNull();
+        });
+        fixture.componentInstance.onEngineReady(engine(false));
+        fixture.detectChanges();
+        return { fixture, tool: found()! };
     }
 
     async function open(editor: CoolmsImageEditorHostComponent, alpha = false): Promise<void> {
         const opening = editor.ngOnInit();
         TestBed.inject(HttpTestingController).expectOne(SOURCE).flush(new Blob(['bytes']), { headers: { ETag: '"v1"' } });
         await opening;
-        editor.onEngineReady({
-            export: async () => new Blob(['edited']),
-            hasAlpha: () => alpha,
-            canUndo: () => true,
-            on: (event: string, handler: () => void) => { if (event === 'historyStateChanged') history = handler; },
-            deactivateActiveTool: () => undefined,
-        } as unknown as ImageEditorEngine);
+        editor.onEngineReady(engine(alpha));
     }
 
     it('reads the node as File System does: its preview, its rights, its folder', () => {
@@ -130,6 +165,59 @@ describe('CoolmsImageEditorHost -- drawn in a host page', () => {
         expect(writes.mock.lastCall![0]).toEqual(expect.objectContaining({ path: '/home/p/photo one.png', overwrite: true, ifMatch: 'v1' }));
         expect(opened, 'the bar\'s Save is the question; no dialog asks again').not.toHaveBeenCalled();
         expect(editor.state()).toBe('editing');
+    });
+
+    for (const refused of [false, true]) {
+        it(`while a save is on its way no tool can be used, and all of them after it (${refused ? 'refused' : 'saved'})`, async () => {
+            const { fixture, tool } = await drawn();
+            const reached = (): boolean => {
+                (document.activeElement as HTMLElement | null)?.blur();
+                tool.focus();
+                return document.activeElement === tool;
+            };
+            expect(reached(), 'the control: before the save').toBe(true);
+
+            let settle: () => void = () => undefined;
+            writes.mockImplementation(() => new Promise((resolve, reject) => {
+                settle = () => (refused ? reject({ status: 412 }) : resolve({ contentHash: 'v2' }));
+            }));
+            const saving = (host.register.mock.calls[0]![0] as HostedEditor).save('v1').catch(() => 'refused');
+            fixture.detectChanges();
+            expect(reached(), 'while it is on its way').toBe(false);
+            await vi.waitFor(() => expect(writes).toHaveBeenCalled());
+            settle();
+            expect(await saving).toBe(refused ? 'refused' : 'v2');
+            fixture.detectChanges();
+            expect(reached(), 'after it').toBe(true);
+        });
+    }
+
+    it('edited while a save is on its way: the page hears of it once it edits again', async () => {
+        const { fixture } = await drawn();
+        writes.mockImplementation(async () => {
+            history!();
+            return { contentHash: 'v2' };
+        });
+        await (host.register.mock.calls[0]![0] as HostedEditor).save('v1');
+        // The page takes the image as saved and turns to reading.
+        host.readOnly.set(true);
+        fixture.detectChanges();
+        host.changed.mockClear();
+        host.readOnly.set(false);
+        fixture.detectChanges();
+        expect(host.changed).toHaveBeenCalledTimes(1);
+    });
+
+    it('all of it saved, going back to editing tells the page nothing', async () => {
+        const { fixture } = await drawn();
+        history!();
+        await (host.register.mock.calls[0]![0] as HostedEditor).save('v1');
+        host.readOnly.set(true);
+        fixture.detectChanges();
+        host.changed.mockClear();
+        host.readOnly.set(false);
+        fixture.detectChanges();
+        expect(host.changed).not.toHaveBeenCalled();
     });
 
     it('a save the server refuses is thrown with its status; saved meanwhile carries no sentence of its own', async () => {
