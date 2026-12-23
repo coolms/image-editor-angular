@@ -133,6 +133,14 @@ export class FabricEngineAdapter implements ImageEditorEngine {
     private frameOverlay: FabricRect | null = null;
     private mouseTransformSnapshot: ImageTransformState | null = null;
 
+    /**
+     * The point of the canvas the picture is centred on: the area's middle when the picture was loaded, kept until the next
+     * load. The area may change its size many times (the window, the side panel), and nothing on the canvas moves for it:
+     * shapes, text, the crop frame and every step kept for undo hold their places in the canvas's own coordinates. The view
+     * moves instead.
+     */
+    private home = new Point(0, 0);
+
     // --- C.1 layer model -------------------------------------------
     /** Monotonic id source for shape / text layers. */
     private nextLayerId = 1;
@@ -189,6 +197,7 @@ export class FabricEngineAdapter implements ImageEditorEngine {
             this.image = image;
             this.stampLayer(image, 'image', 'Background');
             this.canvas.add(image);
+            this.home = this.canvas.getCenterPoint();
             this.canvas.centerObject(image);
             // Reset viewport to identity so the canvas-mount's
             // imageLoaded -> applyFitZoom path computes its
@@ -1500,7 +1509,7 @@ export class FabricEngineAdapter implements ImageEditorEngine {
     }
 
     resetZoom(): void {
-        this.canvas.setViewportTransform([1, 0, 0, 1, 0, 0]);
+        this.lookHome(1);
         this.syncFrameOverlay();
         this.canvas.requestRenderAll();
     }
@@ -1522,9 +1531,16 @@ export class FabricEngineAdapter implements ImageEditorEngine {
     }
 
     resetPan(): void {
-        const zoom = this.canvas.getZoom();
-        this.canvas.setViewportTransform([zoom, 0, 0, zoom, 0, 0]);
+        this.lookHome(this.canvas.getZoom());
         this.canvas.requestRenderAll();
+    }
+
+    /** The view at `zoom` with the picture's place in the middle of the area, whatever size the area has now. */
+    private lookHome(zoom: number): void {
+        const middle = this.canvas.getCenterPoint();
+        this.canvas.setViewportTransform([
+            zoom, 0, 0, zoom, middle.x - this.home.x * zoom, middle.y - this.home.y * zoom,
+        ]);
     }
 
     getFitZoom(viewportSize: Size): number {
@@ -1556,27 +1572,17 @@ export class FabricEngineAdapter implements ImageEditorEngine {
     setCanvasDimensions(viewport: Size): void {
         const width  = Math.max(1, Math.round(viewport.width));
         const height = Math.max(1, Math.round(viewport.height));
+        const before = this.canvas.getCenterPoint();
         this.canvas.setDimensions({ width, height });
         if (this.image !== null) {
-            this.canvas.centerObject(this.image);
-            // Re-anchor the viewport transform around the NEW canvas
-            // centre while preserving the current zoom level.
-            // `setDimensions` updates `canvas.width/height`, and
-            // `centerObject` moves the image to the new canvas centre
-            // in canvas coords -- but the existing viewportTransform's
-            // translate term still anchors to the OLD canvas centre.
-            // Without re-anchoring, the image drifts off-centre
-            // (most visibly vertically when the dialog grows or
-            // shrinks) on every container resize. `zoomToPoint(p, s)`
-            // is a no-op when `s` equals the current zoom (it's
-            // designed to change zoom while keeping `p` fixed on
-            // screen), so we rewrite vt[4]/vt[5] directly: at
-            // zoom `s` anchored at canvas centre `(cx, cy)`, the
-            // identity for "vt maps cx,cy -> cx,cy on screen" is
-            // `tx = cx * (1 - s)`, `ty = cy * (1 - s)`.
-            const zoom = this.canvas.getZoom();
-            const c    = this.canvas.getCenterPoint();
-            this.canvas.setViewportTransform([zoom, 0, 0, zoom, c.x * (1 - zoom), c.y * (1 - zoom)]);
+            // Only the view moves, by half of what the area gained, so what stood in its middle still does. Moving the
+            // image instead would leave the shapes, the text and the crop frame behind, and the save would keep them there.
+            const zoom   = this.canvas.getZoom();
+            const middle = this.canvas.getCenterPoint();
+            const offset = this.getPanOffset();
+            this.canvas.setViewportTransform([
+                zoom, 0, 0, zoom, offset.x + middle.x - before.x, offset.y + middle.y - before.y,
+            ]);
         }
         this.syncFrameOverlay();
         this.canvas.requestRenderAll();
@@ -1715,8 +1721,8 @@ export class FabricEngineAdapter implements ImageEditorEngine {
 
     /**
      * Install a new FabricImage as the active image after a crop or
-     * resize replacement. Adds it to the canvas, centers it in canvas
-     * coordinates, drops any leftover viewport zoom/pan from the
+     * resize replacement. Adds it to the canvas, centers it where the
+     * loaded one was, drops any leftover viewport zoom/pan from the
      * previous image (otherwise the new, smaller image lands
      * off-screen because the user was zoomed into the corner of the
      * old one), and re-emits `imageLoaded` so consumers refit the
@@ -1730,8 +1736,9 @@ export class FabricEngineAdapter implements ImageEditorEngine {
         // after annotations were added must not stack the fresh image on
         // top of them (C.1e). No-op when there are no annotation layers.
         this.keepImageAtBack();
-        this.canvas.centerObject(newImage);
-        this.canvas.setViewportTransform([1, 0, 0, 1, 0, 0]);
+        newImage.setXY(this.home, 'center', 'center');
+        newImage.setCoords();
+        this.lookHome(1);
         this.addFrameOverlay();
         this.canvas.requestRenderAll();
         this.emit('imageLoaded', { width: newImage.width, height: newImage.height });

@@ -214,12 +214,10 @@ export class CanvasMountComponent implements OnInit, OnDestroy {
      * dimensions and resets the viewport so the image stays centred
      * in the new viewport.
      *
-     * Order matters: setCanvasDimensions resizes the backstore and
-     * re-centers the image OBJECT to (canvas.w/2, canvas.h/2);
-     * resetZoom collapses the viewport transform to identity (no
-     * leftover pan from before the size change); then setZoom uses
-     * `zoomToPoint(canvas_center, fit)` which keeps the (now
-     * canvas-centred) image at the visible centre.
+     * Order matters: setCanvasDimensions resizes the backstore;
+     * resetZoom puts the picture's place in the middle of the new size
+     * (no leftover pan from before it); then setZoom uses
+     * `zoomToPoint(canvas_center, fit)`, which keeps it there.
      */
     refit(): void {
         const el = this.containerRef.nativeElement;
