@@ -17,7 +17,11 @@ predate this file would be a worse record than not having them.
   the screen, so the next save lost it.
 - **Nothing is taken as saved that was not**: while a save is on its way the tools take no key either. An edit made all the
   same stays unsaved, and a page that holds the editor is told so when it goes back to editing.
-
+- **Shapes, text and the crop frame stay where they were put on the picture when the editor changes its size** (the window,
+  the side panel's edge): only the picture was moved to the new middle, so everything drawn on it stood beside its place by
+  half of the change, and was saved there; a step undone afterwards put things back to where they had been in the old size.
+  Now nothing on the canvas moves, the view does. A view zoomed by hand keeps its middle instead of returning to the
+  picture's.
 - **Two fingers zoom the picture, not the page; a double tap goes from fitted to 100% and back**: the point between the fingers stays between them, and the tapped point stays under the finger. One finger stays the canvas's own. The canvas takes no browser gesture of its own (`touch-action: none`).
 - **A picture fits its area until the person zooms**: a fit worked out while the area was still being laid out (a dialog opening, a phone's first frame) is redone when the area takes its real size, so a phone photo no longer opens at 5% in the middle of the canvas. A zoom the person chose (a zoom button, the wheel, a pinch) is kept on a resize, as before; Reset and the "%" button return to fitting.
 - **The image editor fills the page it is drawn in**: hosted, it has no width or height cap of its own (the dialog's

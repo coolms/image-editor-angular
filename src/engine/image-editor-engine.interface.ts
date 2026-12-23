@@ -336,7 +336,7 @@ export interface ImageEditorEngine {
     /** Read the current viewport zoom. Returns 1 when at 100%. */
     getZoom(): number;
 
-    /** Reset the viewport transform to the identity (zoom = 1, no pan). */
+    /** The view at 100% with the picture's place in the middle of the area. */
     resetZoom(): void;
 
     /**
@@ -358,8 +358,9 @@ export interface ImageEditorEngine {
     setPanOffset(offset: Point): void;
 
     /**
-     * Reset the pan offset to zero, leaving the current zoom in
-     * place. Distinct from `resetZoom()`, which clears both.
+     * The picture's place back in the middle of the area, the current
+     * zoom left as it is. Distinct from `resetZoom()`, which returns
+     * the zoom to 100% as well.
      */
     resetPan(): void;
 
@@ -396,8 +397,9 @@ export interface ImageEditorEngine {
      * viewport zoom the single, predictable scale knob: small
      * images can upscale to fill the viewport without being clipped
      * by the canvas backstore, and large images shrink through the
-     * same setZoom path. Recenters the loaded image on the resized
-     * canvas.
+     * same setZoom path. What stood in the middle of the area still
+     * does, and nothing on the canvas moves: the picture, the shapes
+     * and the text keep their places to each other.
      */
     setCanvasDimensions(viewport: Size): void;
 
