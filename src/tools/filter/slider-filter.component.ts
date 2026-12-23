@@ -87,6 +87,11 @@ export class SliderFilterComponent implements OnInit, OnDestroy, ImageEditorTool
     onActivate(): void { /* nothing extra; preview only fires on slider input */ }
 
     async onDeactivate(): Promise<void> {
+        // Closed by a save, which took the picture with the change on it: the change stays, as a step of the history.
+        if (this.state.keepsPreview) {
+            this.previewActive.set(false);
+            return;
+        }
         if (this.previewActive()) {
             await this.revertPreview();
         }

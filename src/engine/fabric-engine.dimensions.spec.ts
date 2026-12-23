@@ -1,3 +1,4 @@
+import type { Textbox } from 'fabric/es';
 import { FabricEngineAdapter } from './fabric-engine.adapter';
 import { ImageEditorStateService } from '../services/image-editor-state.service';
 import { isDoubleTap, pinchedView, startPinch } from '../core/pinch';
@@ -160,5 +161,127 @@ describe('a pinch and a double tap on the picture', () => {
         state.toggleFitAndActualSize({ x: 100, y: 200 });
         expect(state.currentZoom()).toBeCloseTo(0.2, 6);
         expect(state.zoomChosen()).toBe(false);
+    });
+});
+
+/**
+ * A text on the picture is typed in where it stands. fabric keeps that to itself: said to nobody, the words were no edit
+ * after a save (closing asked nothing, and a page offered no Save), and Undo took the whole text away.
+ */
+describe('typing in a text on the picture is an edit', () => {
+    let container: HTMLElement;
+    let engine: FabricEngineAdapter;
+    let said: number;
+
+    beforeEach(async () => {
+        container = document.createElement('div');
+        container.style.width = '400px';
+        container.style.height = '300px';
+        document.body.appendChild(container);
+        engine = await FabricEngineAdapter.create({ container });
+        await engine.loadImage(await anImage(320, 240), 'photo.png');
+        engine.addText({ text: 'Text' });
+        said = 0;
+        engine.on('historyStateChanged', () => { said++; });
+    });
+
+    afterEach(() => {
+        engine.destroy();
+        container.remove();
+    });
+
+    const canvas = () => (engine as unknown as {
+        canvas: { getActiveObject(): Textbox; getObjects(): Textbox[]; discardActiveObject(): void; fire(name: string, e: object): void };
+    }).canvas;
+    /** What a person does: into the text, and the keys, through the field fabric reads them from. */
+    function type(text: Textbox, words: string): void {
+        if (!text.isEditing) text.enterEditing();
+        const field = text.hiddenTextarea;
+        if (field === null) throw new Error('the text takes no typing');
+        field.value = words;
+        field.setSelectionRange(words.length, words.length);
+        field.dispatchEvent(new Event('input'));
+    }
+
+    it('said at the first letter, and one step of the history once it ends', async () => {
+        const text = canvas().getActiveObject();
+        type(text, 'H');
+        expect(text.text).toBe('H');
+        expect(said, 'while it is being typed').toBe(1);
+        type(text, 'Hello');
+        canvas().discardActiveObject();
+
+        await engine.undo();
+        expect(text.text).toBe('Text');
+        expect(canvas().getObjects(), 'the text itself stays').toContain(text);
+        await engine.redo();
+        expect(text.text).toBe('Hello');
+    });
+
+    it('a text that grows taller is one step, not a move as well', async () => {
+        const text = canvas().getActiveObject();
+        const { width, height } = text;
+        canvas().fire('mouse:down', { e: new MouseEvent('mousedown'), target: text });
+        type(text, 'one\ntwo\nthree');
+        canvas().discardActiveObject();
+        expect(text.height).toBeGreaterThan(height * 2);
+        await engine.undo();
+        expect([text.text, text.width, text.height]).toEqual(['Text', width, height]);
+        await engine.undo();
+        expect(canvas().getObjects(), 'the step before it: the text was added').not.toContain(text);
+        expect(engine.canUndo()).toBe(false);
+    });
+
+    it('a long word widens the text; Undo gives it its width again', async () => {
+        const text = canvas().getActiveObject();
+        const { width } = text;
+        type(text, 'W'.repeat(60));
+        canvas().discardActiveObject();
+        const wide = text.width;
+        expect(wide).toBeGreaterThan(width);
+        await engine.undo();
+        expect(text.width).toBe(width);
+        await engine.redo();
+        expect(text.width).toBe(wide);
+    });
+
+    it('Undo while typing takes the typing back, not the text; Redo brings it again', async () => {
+        const text = canvas().getActiveObject();
+        type(text, 'Hello');
+        await engine.undo();
+        expect(text.isEditing).toBe(false);
+        expect(text.text).toBe('Text');
+        expect(canvas().getObjects()).toContain(text);
+        await engine.redo();
+        expect(text.text).toBe('Hello');
+    });
+
+    it('Redo while typing keeps what is typed: the steps undone before it are gone', async () => {
+        const text = canvas().getActiveObject();
+        type(text, 'Hello');
+        await engine.undo();
+        type(text, 'Bye');
+        await engine.redo();
+        expect(text.text).toBe('Bye');
+        expect(engine.canRedo()).toBe(false);
+    });
+
+    it('going into a text and out again without typing is no edit', () => {
+        const text = canvas().getActiveObject();
+        text.enterEditing();
+        canvas().discardActiveObject();
+        expect(said).toBe(0);
+    });
+
+    it('a picture taken while typing has the words, and leaving the text afterwards is no new edit', async () => {
+        const text = canvas().getActiveObject();
+        type(text, 'Hello');
+        const picture = engine.export('png');
+        expect(text.isEditing, 'the typing ended when the picture was taken').toBe(false);
+        said = 0;
+        await picture;
+        canvas().discardActiveObject();
+        expect(said).toBe(0);
+        expect(text.text).toBe('Hello');
     });
 });

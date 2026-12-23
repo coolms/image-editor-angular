@@ -67,3 +67,51 @@ describe('Filters act on the selected layer', () => {
         expect((el.querySelector('.toggle-filter__btn') as HTMLButtonElement).disabled).toBe(true);
     });
 });
+
+/**
+ * A slider's change shows on the picture before Apply. A save takes the picture as it shows, so the change stays on it:
+ * taken back after the save, the screen and the file differed, and the next save lost it without a word.
+ */
+describe('a slider moved and not applied', () => {
+    const SLIDER = {
+        type: 'slider', filterName: 'brightness', label: 'Brightness', icon: 'bi-sun', min: -1, max: 1, step: 0.05,
+        default: 0, paramKey: 'brightness',
+    } as SliderFilterConfig;
+
+    async function moved(): Promise<{ state: ImageEditorStateService; close: () => void; undone: () => number }> {
+        let undone = 0;
+        const state = new ImageEditorStateService();
+        (state as unknown as { engineInstance: { set(value: unknown): void } }).engineInstance.set({
+            applyFilter: () => Promise.resolve(),
+            undo: () => { undone++; return Promise.resolve(); },
+            clearRedoStack: () => undefined,
+        });
+        state.setActiveTool('brightness');
+        TestBed.configureTestingModule({ imports: [SliderFilterComponent], providers: [{ provide: ImageEditorStateService, useValue: state }] });
+        const fixture = TestBed.createComponent(SliderFilterComponent);
+        fixture.componentRef.setInput('config', SLIDER);
+        fixture.detectChanges();
+        fixture.componentInstance.onSliderInput(0.5);
+        await new Promise((done) => setTimeout(done));
+        return { state, close: () => fixture.destroy(), undone: () => undone };
+    }
+
+    it('stays on the picture when the tool closes for a save', async () => {
+        const { state, close, undone } = await moved();
+        state.closeToolForSave();
+        close();
+        await new Promise((done) => setTimeout(done));
+        expect(state.activeTool()).toBeNull();
+        expect(undone()).toBe(0);
+    });
+
+    it('is taken back when the person closes the tool, after a save too', async () => {
+        const { state, close, undone } = await moved();
+        state.closeToolForSave();
+        state.setActiveTool('brightness');
+        state.setActiveTool(null);
+        close();
+        await new Promise((done) => setTimeout(done));
+        expect(undone()).toBe(1);
+    });
+});

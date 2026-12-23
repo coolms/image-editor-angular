@@ -21,6 +21,12 @@ import { CommandStack } from './command/command-stack';
 import { dataUrlOf } from './data-url';
 import type { EngineCommand } from './command/engine-command.types';
 
+/** What typing changes of a text. */
+interface TypedText {
+    readonly text: string;
+    readonly width: number;
+}
+
 interface FabricEngineCreateOptions {
     container: HTMLElement;
 }
@@ -136,6 +142,8 @@ export class FabricEngineAdapter implements ImageEditorEngine {
      * undo (mirrors `mouseTransformSnapshot` but for shapes / text).
      */
     private objTransformSnapshot: { obj: FabricObject; state: Record<string, number> } | null = null;
+    /** The text being typed in, as it was when the typing began. */
+    private textBeforeTyping: { obj: Textbox; state: TypedText } | null = null;
 
     private constructor(canvas: Canvas, canvasEl: HTMLCanvasElement, container: HTMLElement) {
         this.canvas = canvas;
@@ -1348,6 +1356,7 @@ export class FabricEngineAdapter implements ImageEditorEngine {
     }
 
     async undo(): Promise<void> {
+        this.endTyping();
         await this.commandStack.undo();
         this.emit('imageChanged', undefined);
         this.emit('historyStateChanged', {
@@ -1357,6 +1366,7 @@ export class FabricEngineAdapter implements ImageEditorEngine {
     }
 
     async redo(): Promise<void> {
+        this.endTyping();
         await this.commandStack.redo();
         this.emit('imageChanged', undefined);
         this.emit('historyStateChanged', {
@@ -1377,6 +1387,7 @@ export class FabricEngineAdapter implements ImageEditorEngine {
     }
 
     async export(format: 'png' | 'jpeg' | 'webp' = 'png', quality = 0.92): Promise<Blob> {
+        this.endTyping();
         const flat = this.renderFlattened();
         const blob = await new Promise<Blob | null>(resolve =>
             flat.toBlob(b => resolve(b), `image/${format}`, quality),
@@ -1751,8 +1762,36 @@ export class FabricEngineAdapter implements ImageEditorEngine {
         setFilterBackend(initFilterBackend());
     }
 
+    /** Typing that is going on ends here, as its own step. */
+    private endTyping(): void {
+        const active = this.canvas.getActiveObject();
+        if (active instanceof Textbox && active.isEditing) active.exitEditing();
+    }
+
+    private captureText(text: Textbox): TypedText {
+        return { text: text.text, width: text.width };
+    }
+
+    private pushTyping(text: Textbox, before: TypedText, after: TypedText): void {
+        const put = (state: TypedText): void => {
+            // The width last: a text lays itself out anew, and widens for a long word.
+            text.set({ text: state.text });
+            text.set({ width: state.width });
+            text.setCoords();
+            this.canvas.requestRenderAll();
+            this.afterLayerMutation();
+        };
+        this.pushCommand({ name: 'type text', do: () => put(after), undo: () => put(before) });
+        this.afterLayerMutation();
+    }
+
     private pushCommand(cmd: EngineCommand): void {
         this.commandStack.push(cmd);
+        this.tellEdited();
+    }
+
+    /** The picture is no longer what it was: said with what can be undone and redone now. */
+    private tellEdited(): void {
         this.emit('imageChanged', undefined);
         this.emit('historyStateChanged', {
             canUndo: this.commandStack.canUndo(),
@@ -1827,6 +1866,21 @@ export class FabricEngineAdapter implements ImageEditorEngine {
             } else if (target && this.layerId(target) !== '' && this.layerKind(target) !== 'image') {
                 this.objTransformSnapshot = { obj: target, state: this.captureObjectState(target) };
             }
+        });
+
+        // Typing in a text is an edit from its first letter (a save or a close may come before the typing ends), and one
+        // step of the history once it ends.
+        this.canvas.on('text:editing:entered', ({ target }) => {
+            this.textBeforeTyping = target instanceof Textbox ? { obj: target, state: this.captureText(target) } : null;
+        });
+        this.canvas.on('text:changed', () => this.tellEdited());
+        this.canvas.on('text:editing:exited', ({ target }) => {
+            const typed = this.textBeforeTyping;
+            this.textBeforeTyping = null;
+            if (typed === null || typed.obj !== target || typed.state.text === target.text) return;
+            // fabric reports the same end of typing as a changed object next, taller perhaps: it is this step, not a move.
+            this.objTransformSnapshot = null;
+            this.pushTyping(typed.obj, typed.state, this.captureText(typed.obj));
         });
 
         this.canvas.on('object:modified', (e: any) => {
