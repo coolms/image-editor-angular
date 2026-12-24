@@ -3,7 +3,7 @@ import type { Mock } from 'vitest';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting, type TestRequest } from '@angular/common/http/testing';
 import { Dialog, DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { of } from 'rxjs';
 import {
@@ -96,5 +96,107 @@ describe('CoolmsImageEditorHost -- after a changed or deleted notice, Save goes 
         await host.onSave(true);
         expect(opened.mock.calls.map(a => a[0])).toContain(OverwriteConfirmDialogComponent);
         expect(writes).toHaveBeenCalledTimes(1);
+    });
+});
+
+/** A new image made with "Save as" names the file it was made from, in the media library and among files alike. */
+describe('CoolmsImageEditorHost -- Save as names the file the new image is made from', () => {
+    const WRITE = '/api/v1/vfs/files/binary';
+    const SOURCE = '/api/v1/vfs/files/preview?path=%2Fhome%2Fp%2Fpicture.png';
+    const FILE: CoolmsImageEditorHostData = {
+        context: 'vfs',
+        node: {
+            path: '/home/p/picture.png', id: 'n1', canWrite: true, sourceUrl: SOURCE, filename: 'picture.png',
+            mimeType: 'image/png', parentPath: '/home/p', dimensions: null,
+        },
+    };
+    const ASSET: CoolmsImageEditorHostData = {
+        context: 'media',
+        asset: {
+            uuid: 'a1', originalUrl: '/media/library/photo.png', sourceUrl: SOURCE, filename: 'photo.png',
+            mimeType: 'image/png', path: '/media/library/photo.png', dimensions: null,
+        },
+    };
+    let http: HttpTestingController;
+    let close: Mock;
+
+    async function open(data: CoolmsImageEditorHostData): Promise<CoolmsImageEditorHostComponent> {
+        close = vi.fn();
+        // Save as is given a name; the overwrite confirmation answers yes.
+        const opened = (component: unknown) =>
+            ({ closed: of(component === SaveAsDialogComponent ? { filename: 'new.png' } : true) });
+        TestBed.configureTestingModule({
+            imports: [CoolmsImageEditorHostComponent],
+            providers: [
+                provideHttpClient(),
+                provideHttpClientTesting(),
+                { provide: DIALOG_DATA, useValue: data },
+                { provide: DialogRef, useValue: { close } },
+                { provide: Dialog, useValue: { open: opened } },
+                { provide: ToastService, useValue: { success: () => undefined, error: () => undefined, info: () => undefined } },
+                { provide: ConfirmDialogService, useValue: { open: () => of(true) } },
+                { provide: EscCoordinatorService, useValue: { register: () => () => undefined } },
+                { provide: UnsavedChangesService, useValue: { watch: () => () => undefined } },
+            ],
+        });
+        TestBed.overrideComponent(CoolmsImageEditorHostComponent, { set: { template: '', styleUrls: [], imports: [] } });
+        const host = TestBed.createComponent(CoolmsImageEditorHostComponent).componentInstance;
+        http = TestBed.inject(HttpTestingController);
+        const opening = host.ngOnInit();
+        http.expectOne(SOURCE).flush(new Blob(['bytes']), { headers: { ETag: '"v1"' } });
+        await opening;
+        host.onEngineReady({
+            export: async () => new Blob(['edited']), hasAlpha: () => false, on: () => undefined,
+        } as unknown as ImageEditorEngine);
+        return host;
+    }
+
+    /** The write a save sends, once the picture has been taken. */
+    const theWrite = (): Promise<TestRequest> => vi.waitFor(() => http.expectOne(WRITE));
+    const field = (sent: TestRequest, name: string): FormDataEntryValue | null => (sent.request.body as FormData).get(name);
+
+    for (const [what, data, id, path] of [
+        ['a file', FILE, 'n1', '/home/p/new.png'],
+        ['an image of the media library', ASSET, 'a1', '/media/library/new.png'],
+    ] as const) {
+        it(`of ${what}`, async () => {
+            const host = await open(data);
+            const saving = host.onSaveAs();
+            const sent = await theWrite();
+
+            expect(field(sent, 'copyOf')).toBe(id);
+            expect(field(sent, 'path')).toBe(path);
+            expect(field(sent, 'overwrite')).toBe('0');
+
+            sent.flush({ id: 'made' });
+            await saving;
+            expect(close).toHaveBeenCalledWith(expect.objectContaining({ kind: 'saved', mode: 'save_as_new' }));
+            http.verify();
+        });
+    }
+
+    it('also where Save was refused because the file was deleted meanwhile', async () => {
+        const host = await open(FILE);
+        const saving = host.onSave(true);
+        const refused = await theWrite();
+        expect(field(refused, 'overwrite')).toBe('1');
+        expect((refused.request.body as FormData).has('copyOf'), 'a save over the file makes no new one').toBe(false);
+
+        refused.flush({ title: 'Not Found', status: 404 }, { status: 404, statusText: 'Not Found' });
+        const sent = await theWrite();
+        expect([field(sent, 'copyOf'), field(sent, 'path'), field(sent, 'overwrite')]).toEqual(['n1', '/home/p/new.png', '0']);
+
+        sent.flush({ id: 'made' });
+        await saving;
+        http.verify();
+    });
+
+    it('names nothing for a file whose caller gave no id', async () => {
+        const host = await open({ ...FILE, node: { ...FILE.node, id: undefined } });
+        const saving = host.onSaveAs();
+        const sent = await theWrite();
+        expect((sent.request.body as FormData).has('copyOf')).toBe(false);
+        sent.flush({});
+        await saving;
     });
 });

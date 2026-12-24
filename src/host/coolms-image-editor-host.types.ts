@@ -62,7 +62,10 @@ export interface CoolmsImageEditorVfsContext {
     readonly node: {
         /** Absolute VFS path of the file. */
         readonly path:        string;
-        /** The file's node id: the host's file watch follows it to say when it changes or goes elsewhere. */
+        /**
+         * The file's node id: the host's file watch follows it to say when it changes or goes elsewhere, and a new
+         * image made with Save as names it as the file it was made from. Give it whenever it is known.
+         */
         readonly id?:         string;
         /** Caller's effective write permission on the file (mirrors `VfsNodeDto.permissions.write`). */
         readonly canWrite:    boolean;

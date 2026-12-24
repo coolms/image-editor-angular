@@ -704,6 +704,7 @@ export class CoolmsImageEditorHostComponent implements OnInit {
             path:      newPath,
             overwrite: false,
             filename:  finalName,
+            copyOf:    data.asset.uuid,
         });
         return {
             kind:      'saved',
@@ -743,6 +744,7 @@ export class CoolmsImageEditorHostComponent implements OnInit {
             path:      newPath,
             overwrite: false,
             filename:  finalName,
+            copyOf:    data.node.id,
         });
         return { kind: 'saved', mode: 'save_as_new', vfsPath: newPath };
     }
