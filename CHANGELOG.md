@@ -16,7 +16,8 @@ predate this file would be a worse record than not having them.
 - **A slider's change stays on the picture it was saved with**: moved and not applied, it went into the file, and then off
   the screen, so the next save lost it.
 - **Nothing is taken as saved that was not**: while a save is on its way the tools take no key either. An edit made all the
-  same stays unsaved, and a page that holds the editor is told so when it goes back to editing.
+  same stays unsaved, and a page that holds the editor is told so when it goes back to editing. Typing that a save ends is
+  in the saved picture, and is not said to the page as a change made after it.
 - **Shapes, text and the crop frame stay where they were put on the picture when the editor changes its size** (the window,
   the side panel's edge): only the picture was moved to the new middle, so everything drawn on it stood beside its place by
   half of the change, and was saved there; a step undone afterwards put things back to where they had been in the old size.

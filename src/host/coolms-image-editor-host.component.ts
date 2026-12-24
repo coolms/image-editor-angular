@@ -248,6 +248,8 @@ export class CoolmsImageEditorHostComponent implements OnInit {
     private readonly editedSinceSave = signal<boolean>(false);
     /** An edit made since the running save took the picture: the file does not have it. */
     private editedWhileSaving = false;
+    /** The engine is taking the picture for a save: what it says meanwhile (typing that ends) is in the picture. */
+    private isTaking = false;
     /** The overwrite was confirmed once; a later Save in the same session does not ask again. */
     private overwriteConfirmed = false;
     /** A change event heard while a save was running: judged once the save's own version is known. */
@@ -420,7 +422,8 @@ export class CoolmsImageEditorHostComponent implements OnInit {
         engine.on('historyStateChanged', () => {
             this.editedWhileSaving = true;
             if (this.lastSaved !== null) this.editedSinceSave.set(true);
-            if (this.hasEdits()) this.host?.changed();
+            // A page counts a change said while a save runs as not saved.
+            if (!this.isTaking && this.hasEdits()) this.host?.changed();
         });
         this.tellHost();
     }
@@ -589,9 +592,13 @@ export class CoolmsImageEditorHostComponent implements OnInit {
 
     /** The picture as it is now, for a save. The engine takes it before it answers: an edit said from here on is not in it. */
     private taken(engine: ImageEditorEngine, format: 'png' | 'jpeg'): Promise<Blob> {
-        const picture = engine.export(format, 0.92);
-        this.editedWhileSaving = false;
-        return picture;
+        this.isTaking = true;
+        try {
+            return engine.export(format, 0.92);
+        } finally {
+            this.isTaking = false;
+            this.editedWhileSaving = false;
+        }
     }
 
     /** A change heard from the VFS: deleted, or a version that is not the one this editor holds. */
