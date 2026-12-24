@@ -70,11 +70,15 @@ export class ImageEditorHttpService {
         readonly filename:  string;
         /** The version the edit was based on: sent as If-Match, so a newer file answers 412 and a deleted one 404. */
         readonly ifMatch?:  string | null;
+        /** For a new file made from an open one, the id of that one: the file's node, or the media asset. */
+        readonly copyOf?:   string | null;
     }): Promise<VfsSaveResponse> {
         const form = new FormData();
         form.append('file', params.blob, params.filename);
         form.append('path', params.path);
         form.append('overwrite', params.overwrite ? '1' : '0');
+        // Only a new file has one it was made from: the server refuses the two together.
+        if (params.copyOf && !params.overwrite) form.append('copyOf', params.copyOf);
 
         const headers = params.ifMatch ? new HttpHeaders({ 'If-Match': `"${params.ifMatch}"` }) : undefined;
 

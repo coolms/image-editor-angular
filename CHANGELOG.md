@@ -11,6 +11,8 @@ predate this file would be a worse record than not having them.
 
 ## Unreleased
 
+- **Save as names the file it was made from**: the write of the new image carries `copyOf`, the id of the file or of the
+  media asset that was open. A server that does not know the field passes over it.
 - **Typing in a text on the picture is an edit**: words typed where the text stands were no step of the history. Undo took
   the whole text away, and after a save they counted as saved: closing asked nothing, and a page offered no Save.
 - **A slider's change stays on the picture it was saved with**: moved and not applied, it went into the file, and then off

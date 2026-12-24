@@ -36,4 +36,15 @@ describe('ImageEditorHttpService -- the Save names its version', () => {
         req.flush({});
         await done;
     });
+
+    it('names the file a new one is made from, and none where it writes over a file', async () => {
+        const image = { blob: new Blob(['x']), path: '/docs/c.png', filename: 'c.png', copyOf: 'n1' };
+        for (const [overwrite, named] of [[false, 'n1'], [true, null]] as const) {
+            const done = svc.writeVfsFile({ ...image, overwrite });
+            const req = http.expectOne('/api/v1/vfs/files/binary');
+            expect((req.request.body as FormData).get('copyOf')).toBe(named);
+            req.flush({});
+            await done;
+        }
+    });
 });
