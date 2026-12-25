@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { ImageEditorStateService } from '../../services/image-editor-state.service';
 
 /**
@@ -20,6 +20,9 @@ import { ImageEditorStateService } from '../../services/image-editor-state.servi
 })
 export class TopToolbarComponent {
     protected readonly state = inject(ImageEditorStateService);
+
+    /** The editor is as narrow as a phone. */
+    readonly narrow = input(false);
 
     async undo(): Promise<void> {
         const engine = this.state.engine();

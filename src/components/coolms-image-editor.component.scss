@@ -18,4 +18,9 @@
         min-height: 0;
         overflow: hidden;
     }
+
+    /* The picture above, what a tool opens under it, the row of tools at the bottom. */
+    &--narrow &__body {
+        flex-direction: column;
+    }
 }

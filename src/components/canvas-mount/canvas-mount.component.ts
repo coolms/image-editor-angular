@@ -143,11 +143,12 @@ export class CanvasMountComponent implements OnInit, OnDestroy {
 
     /**
      * Two fingers on the canvas zoom the picture, not the page, the point between them held there; a double tap goes
-     * from fitted to the picture's own size and back. One finger stays the canvas's own (select, move, draw). Listened
-     * outside Angular's zone, as the resize is.
+     * from fitted to the picture's own size and back. One finger stays the canvas's own (select, move, draw), and with
+     * the Hand tool on it moves the view, as the pressed mouse does. Listened outside Angular's zone, as the resize is.
      */
     private followTouches(el: HTMLElement): void {
         let pinch: PinchStart | null = null;
+        let held: CanvasPoint | null = null;
         let lastTap: { at: number; point: CanvasPoint } | null = null;
         const pointsOf = (event: TouchEvent): CanvasPoint[] => {
             const box = el.getBoundingClientRect();
@@ -155,6 +156,7 @@ export class CanvasMountComponent implements OnInit, OnDestroy {
         };
         const start = (event: TouchEvent): void => {
             const points = pointsOf(event);
+            held = points.length === 1 && this.state.handToolActive() ? points[0] : null;
             if (points.length === 2) {
                 const view = this.state.view();
                 pinch = view === null ? null : startPinch(view, points[0], points[1]);
@@ -175,6 +177,14 @@ export class CanvasMountComponent implements OnInit, OnDestroy {
         };
         const move = (event: TouchEvent): void => {
             const points = pointsOf(event);
+            if (held !== null && points.length === 1) {
+                if (event.cancelable) event.preventDefault();
+                this.state.engine()?.pan(points[0].x - held.x, points[0].y - held.y);
+                held = points[0];
+                // A finger that carried the view was no tap: a second drag from the same spot is not a double tap.
+                lastTap = null;
+                return;
+            }
             if (pinch === null || points.length !== 2) return;
             if (event.cancelable) event.preventDefault();
             const view = pinchedView(pinch, points[0], points[1], this.state.zoomLimits.min, this.state.zoomLimits.max);
@@ -182,6 +192,7 @@ export class CanvasMountComponent implements OnInit, OnDestroy {
         };
         const end = (event: TouchEvent): void => {
             if (event.touches.length < 2) pinch = null;
+            held = null;
         };
         el.addEventListener('touchstart', start, { passive: false });
         el.addEventListener('touchmove', move, { passive: false });

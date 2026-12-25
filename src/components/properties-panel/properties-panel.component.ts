@@ -10,7 +10,8 @@ import type { ToolMetadata } from '../../tools/tool.types';
 /**
  * The properties panel, on the editor's right. With a tool active it shows that tool's properties (its component,
  * mounted through `NgComponentOutlet`, so the component's lifecycle drives the tool's activation) under the tool's
- * name and a close button. With none, it shows the image's own: its size, its format and how many layers it has.
+ * name and a close button. With none, it shows the image's own: its size, its format and how many layers it has. In a
+ * narrow editor's sheet the image's own are closed as a tool is, and hold the reset the toolbar has no room for.
  */
 @Component({
     selector: 'coolms-image-editor-properties-panel',
@@ -23,6 +24,8 @@ import type { ToolMetadata } from '../../tools/tool.types';
 export class PropertiesPanelComponent {
     /** The file being edited, for the image's format. */
     readonly filename = input<string>('');
+    /** Drawn in a narrow editor's sheet. */
+    readonly sheet = input(false);
 
     protected readonly state    = inject(ImageEditorStateService);
     protected readonly registry = inject(ToolRegistryService);
@@ -43,5 +46,9 @@ export class PropertiesPanelComponent {
 
     close(): void {
         this.state.setActiveTool(null);
+    }
+
+    async reset(): Promise<void> {
+        await this.state.reset();
     }
 }

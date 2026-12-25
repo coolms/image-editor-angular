@@ -75,6 +75,28 @@
         font-feature-settings: 'tnum';
     }
 
+    /* A phone's row: the history at its start, the zoom at its end, each button as large as a finger. */
+    &--narrow {
+        height: 48px;
+        padding: 0 4px;
+        gap: 4px;
+        justify-content: space-between;
+    }
+
+    &--narrow &__separator,
+    &--narrow &__spacer {
+        display: none;
+    }
+
+    &--narrow &__btn {
+        min-width: 40px;
+        min-height: 40px;
+        justify-content: center;
+        padding: 0 6px;
+
+        .bi { font-size: 1.125rem; }
+    }
+
     /* Active state for toggle-style toolbar buttons (Hand tool).
      * Mirrors the right-sidebar's `tool-button--active` look so the
      * "current mode" affordance is consistent across the editor. */

@@ -1,7 +1,82 @@
-/* The HOST is the flex item: its width follows the mode, so the canvas takes what is left. */
+/* The HOST is the flex item: its width (its height, as a row) follows the mode, so the canvas takes what is left. */
 :host {
     display: flex;
     flex: 0 0 auto;
+}
+
+/* A narrow editor's tools: one row at the bottom, scrolled sideways, each an icon over its name (a finger has no tooltip). */
+.tool-row {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    background: var(--cms-bg);
+    border-top: 1px solid var(--cms-border);
+
+    &__tools {
+        display: flex;
+        flex: 1 1 0;
+        min-width: 0;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scrollbar-width: none;
+        /* The tools fade at the edge they continue past; the room after the last one lets it be scrolled clear of the fade. */
+        padding-right: 20px;
+        mask-image: linear-gradient(to right, black calc(100% - 20px), transparent);
+    }
+
+    &__group {
+        display: flex;
+        flex: 0 0 auto;
+    }
+
+    &__group + &__group {
+        border-left: 1px solid var(--cms-border-light);
+    }
+
+    &__panels {
+        display: flex;
+        flex: 0 0 auto;
+        border-left: 1px solid var(--cms-border);
+    }
+
+    &__button {
+        display: flex;
+        flex: 0 0 auto;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        min-width: 58px;
+        height: 54px;
+        padding: 0 6px;
+        background: transparent;
+        border: 0;
+        color: var(--cms-text-secondary);
+        cursor: pointer;
+
+        > .bi { font-size: 1.25rem; line-height: 1; }
+
+        &:focus-visible {
+            outline: 2px solid var(--cms-focus-ring, #7c4d00);
+            outline-offset: -2px;
+        }
+
+        &:disabled {
+            opacity: .4;
+            cursor: not-allowed;
+        }
+    }
+
+    &__button--active {
+        background: var(--cms-accent-light);
+        color: var(--cms-accent-text);
+    }
+
+    &__name {
+        font-size: .6875rem;
+        line-height: 1.2;
+        white-space: nowrap;
+    }
 }
 
 .tool-rail {
