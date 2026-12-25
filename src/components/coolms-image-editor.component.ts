@@ -1,6 +1,6 @@
 import {
-    AfterViewInit, ChangeDetectionStrategy, Component, OnDestroy, ViewChild,
-    inject, input, output,
+    AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, OnInit, ViewChild,
+    inject, input, output, signal,
 } from '@angular/core';
 import { TopToolbarComponent }    from './top-toolbar/top-toolbar.component';
 import { CanvasMountComponent }   from './canvas-mount/canvas-mount.component';
@@ -25,6 +25,15 @@ import { bindKeys } from '@coolms/ui-angular';
 import { toolForKey } from '../core/tools';
 
 /**
+ * An editor narrower than this is laid out as on a phone. The rail and the side panel at their usual widths take 568px, so
+ * under it the picture would get less room than either.
+ */
+const NARROW_PX = 768;
+
+/** Lower than this, as a phone turned sideways, a narrow editor's sheet has room for a line or two of a tool. */
+const LOW_PX = 480;
+
+/**
  * Shell for the CoolMS image editor.
  *
  * Composition: top toolbar (action commands + size badge); below it the
@@ -32,7 +41,10 @@ import { toolForKey } from '../core/tools';
  * icons), the canvas mount (fills the remaining space), and the
  * properties panel on the right (the active tool's, or the image's own
  * when no tool is active). A tool's shortcut selects it while the editor
- * has the keyboard. The footer (Save / Save as / Cancel)
+ * has the keyboard. In a narrow editor the picture fills the width, the
+ * tools are a row at the bottom, and a tool's properties, the image's
+ * details or its layers open in a sheet between the two, one at a time.
+ * The footer (Save / Save as / Cancel)
  * lives in the host component so the shell can later be embedded in
  * non-dialog contexts (inline editing, side panels) where the save
  * flow looks different.
@@ -58,7 +70,7 @@ import { toolForKey } from '../core/tools';
     templateUrl: './coolms-image-editor.component.html',
     styleUrls: ['./coolms-image-editor.component.scss'],
 })
-export class CoolmsImageEditorComponent implements AfterViewInit, OnDestroy {
+export class CoolmsImageEditorComponent implements OnInit, AfterViewInit, OnDestroy {
     sourceUrl      = input.required<string>();
     sourceFilename = input.required<string>();
 
@@ -75,6 +87,13 @@ export class CoolmsImageEditorComponent implements AfterViewInit, OnDestroy {
 
     protected readonly state = inject(ImageEditorStateService);
     private readonly registry = inject(ToolRegistryService);
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+    /** Whether the editor's own width is a phone's: the window may be wide and the editor's part of it not. */
+    protected readonly narrow = signal(false);
+    /** Whether its height is that of a phone turned sideways. */
+    protected readonly low = signal(false);
+    private sizeObserver?: ResizeObserver;
 
     @ViewChild(CanvasMountComponent, { static: true })
     private readonly canvasMount!: CanvasMountComponent;
@@ -256,6 +275,19 @@ export class CoolmsImageEditorComponent implements AfterViewInit, OnDestroy {
         this.canvasMount.refit();
     }
 
+    ngOnInit(): void {
+        const measure = (): void => {
+            const { clientWidth: width, clientHeight: height } = this.host.nativeElement;
+            // No width is an editor not laid out yet, or hidden: it says nothing about the screen.
+            if (width > 0) this.narrow.set(width < NARROW_PX);
+            if (height > 0) this.low.set(height < LOW_PX);
+        };
+        measure();
+        if (typeof ResizeObserver === 'undefined') return;
+        this.sizeObserver = new ResizeObserver(measure);
+        this.sizeObserver.observe(this.host.nativeElement);
+    }
+
     async ngAfterViewInit(): Promise<void> {
         const container = this.canvasMount.getContainerElement();
 
@@ -305,6 +337,7 @@ export class CoolmsImageEditorComponent implements AfterViewInit, OnDestroy {
 
     ngOnDestroy(): void {
         this.destroyed = true;
+        this.sizeObserver?.disconnect();
         this.state.destroyEngine();
     }
 }

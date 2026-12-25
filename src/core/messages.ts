@@ -35,12 +35,15 @@ export const IMAGE_EDITOR_MESSAGES: Readonly<Record<string, string>> = {
     'imageEditor.rail.showIcons': 'Show icons only',
     'imageEditor.rail.shortcut': '%name% (%key%)',
     'imageEditor.panel.closeTool': 'Close the tool',
+    'imageEditor.panel.close': 'Close',
+    'imageEditor.panel.details': 'Details',
+    'imageEditor.panel.reset': 'Reset all changes',
     'imageEditor.panel.image': 'Image',
     'imageEditor.panel.size': 'Size',
     'imageEditor.panel.sizeValue': '%width% x %height% px',
     'imageEditor.panel.format': 'Format',
     'imageEditor.panel.layers': 'Layers',
-    'imageEditor.panel.noTool': 'Pick a tool on the left to change the image.',
+    'imageEditor.panel.noTool': 'Pick a tool to change the image.',
 };
 
 /** Fills `%name%` placeholders; a placeholder with no value is left as it is. */

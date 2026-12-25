@@ -15,6 +15,9 @@ import type { LayerInfo, LayerKind } from '../types/layer.types';
  */
 export type EditorState = 'uninitialized' | 'loading' | 'ready' | 'error';
 
+/** What a narrow editor's sheet shows when no tool is in use: the image's details, or its layers. */
+export type SheetPanel = 'details' | 'layers';
+
 /**
  * Shared editor state for the in-tree shell.
  *
@@ -38,6 +41,11 @@ export class ImageEditorStateService {
     readonly activeTool    = signal<string | null>(null);
     private closedForSave = false;
     readonly errorMessage  = signal<string | null>(null);
+    /**
+     * What a narrow editor's sheet shows besides a tool's properties; null when nothing. A wide editor shows both beside
+     * the picture and reads this nowhere. Never set together with an active tool: the sheet shows one thing at a time.
+     */
+    readonly sheetPanel    = signal<SheetPanel | null>(null);
     /**
      * Viewport zoom level, where 1.0 = 100%. Mirrors the engine's
      * canvas zoom; mutated through `zoomIn` / `zoomOut` / `resetZoom` /
@@ -196,6 +204,7 @@ export class ImageEditorStateService {
         this.canUndo.set(false);
         this.canRedo.set(false);
         this.activeTool.set(null);
+        this.sheetPanel.set(null);
         this.errorMessage.set(null);
         this.currentZoom.set(1);
         this.fitZoom.set(1);
@@ -217,6 +226,14 @@ export class ImageEditorStateService {
     setActiveTool(toolId: string | null): void {
         this.closedForSave = false;
         this.activeTool.set(toolId);
+        this.sheetPanel.set(null);
+    }
+
+    /** Shows the image's details or its layers in the sheet, in place of a tool in use; the one shown is closed. */
+    toggleSheetPanel(panel: SheetPanel): void {
+        const next = this.sheetPanel() === panel ? null : panel;
+        this.setActiveTool(null);
+        this.sheetPanel.set(next);
     }
 
     /** The active tool closed because the picture is saved: see {@link keepsPreview}. */

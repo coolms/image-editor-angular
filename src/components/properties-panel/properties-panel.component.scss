@@ -64,6 +64,10 @@
         dd { margin: 0; color: var(--cms-text); }
     }
 
+    &__reset {
+        margin-top: 12px;
+    }
+
     &__hint {
         margin: 0;
         font-size: .8125rem;

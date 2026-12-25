@@ -20,6 +20,12 @@ predate this file would be a worse record than not having them.
 - **Nothing is taken as saved that was not**: while a save is on its way the tools take no key either. An edit made all the
   same stays unsaved, and a page that holds the editor is told so when it goes back to editing. Typing that a save ends is
   in the saved picture, and is not said to the page as a change made after it.
+- **The editor on a phone: the picture fills the width, the tools are a row of icons at the bottom, and what they open
+  is a sheet above the row** (an editor narrower than 768px, whatever the window). The row scrolls sideways; at its end
+  stand Details (size, format, layers, Reset) and Layers. The sheet shows one thing at a time, with Apply always in
+  sight, takes at most 45% of the height, and the picture is fitted into the rest, whole while a tool changes it.
+  Turning the phone keeps the tool in use. As a dialog, the editor takes the whole of a phone's screen.
+- **The Hand tool moves the view with one finger**: on a touch screen it did nothing.
 - **Shapes, text and the crop frame stay where they were put on the picture when the editor changes its size** (the window,
   the side panel's edge): only the picture was moved to the new middle, so everything drawn on it stood beside its place by
   half of the change, and was saved there; a step undone afterwards put things back to where they had been in the old size.

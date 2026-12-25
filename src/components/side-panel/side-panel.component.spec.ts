@@ -1,9 +1,12 @@
 import { Component, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { CoolmsImageEditorComponent } from '../coolms-image-editor.component';
 import { SidePanelComponent } from './side-panel.component';
 import { LayersPanelComponent } from '../../tools/layers/layers-panel.component';
 import { ImageEditorStateService } from '../../services/image-editor-state.service';
 import { ToolRegistryService } from '../../tools/tool-registry.service';
+import { CropToolComponent } from '../../tools/crop/crop-tool.component';
 import { IMAGE_EDITOR_SIDE_PANEL_WIDTH, type SidePanelWidthStore } from './panel-width';
 
 @Component({ selector: 'coolms-image-editor-layers-panel', standalone: true, template: '<p class="the-layers">layers</p>' })
@@ -97,4 +100,237 @@ describe('SidePanelComponent -- properties above, layers always below, a resizab
         at('pointerup', 900);
         expect(saved).toEqual([500]);
     });
+});
+
+/**
+ * The whole editor at a phone's width, drawn: the picture over the whole width, the tools in a row at the bottom, and what
+ * they open in a sheet between the two, one thing at a time.
+ */
+describe('The image editor on a narrow screen', () => {
+    const ROUND_TRIP_MS = 20000;
+    let fixture: ComponentFixture<CoolmsImageEditorComponent>;
+    let state: ImageEditorStateService;
+    let el: HTMLElement;
+
+    /** Two frames: the areas' new sizes are told, and what they change is drawn. */
+    async function settle(): Promise<void> {
+        for (let turn = 0; turn < 2; turn++) {
+            fixture.detectChanges();
+            await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+        }
+        fixture.detectChanges();
+    }
+
+    async function open(width: number, height: number): Promise<void> {
+        const picture = document.createElement('canvas');
+        picture.width = 640;
+        picture.height = 480;
+        picture.getContext('2d')!.fillRect(0, 0, 640, 480);
+        TestBed.configureTestingModule({ imports: [CoolmsImageEditorComponent] });
+        fixture = TestBed.createComponent(CoolmsImageEditorComponent);
+        el = fixture.nativeElement as HTMLElement;
+        size(width, height);
+        fixture.componentRef.setInput('sourceUrl', picture.toDataURL('image/png'));
+        fixture.componentRef.setInput('sourceFilename', 'photo.png');
+        const ready = new Promise<void>((resolve, reject) => {
+            fixture.componentInstance.engineReady.subscribe(() => resolve());
+            fixture.componentInstance.failed.subscribe(reject);
+        });
+        fixture.detectChanges();
+        await ready;
+        state = fixture.debugElement.injector.get(ImageEditorStateService);
+        await settle();
+    }
+
+    const size = (width: number, height: number) => { el.style.width = `${width}px`; el.style.height = `${height}px`; };
+    const box = (selector: string) => el.querySelector(selector)!.getBoundingClientRect();
+    const canvas = () => box('coolms-image-editor-canvas-mount');
+    const sheet = () => el.querySelector('coolms-image-editor-side-panel') as HTMLElement;
+    const row = () => box('[data-test="tool-row"]');
+    async function press(selector: string): Promise<void> {
+        (el.querySelector(selector) as HTMLElement).click();
+        await settle();
+    }
+
+    it('gives the picture the whole width between the toolbar and one row of tools', async () => {
+        await open(390, 700);
+        const all = el.getBoundingClientRect();
+        const bar = box('.top-toolbar');
+
+        expect(canvas().width).toBe(390);
+        expect(canvas().top).toBeCloseTo(bar.bottom, 0);
+        expect(canvas().bottom).toBeCloseTo(row().top, 0);
+        expect(row().bottom).toBeCloseTo(all.bottom, 0);
+        expect(row().height, 'one row').toBeLessThan(60);
+        expect(sheet().getBoundingClientRect().height, 'nothing is open').toBe(0);
+        const toolbar = el.querySelector('.top-toolbar') as HTMLElement;
+        expect(toolbar.scrollWidth, 'the toolbar fits').toBeLessThanOrEqual(toolbar.clientWidth);
+        const names = Array.from(el.querySelectorAll('.tool-row__button')).map(b => b.textContent?.trim());
+        expect(names.slice(0, 2)).toEqual(['Crop', 'Rotate']);
+        expect(names.slice(-2)).toEqual(['Details', 'Layers']);
+        expect(box('[data-panel="layers"]').right, 'in reach without scrolling').toBeLessThanOrEqual(all.right);
+    }, ROUND_TRIP_MS);
+
+    it('opens a tool between the picture and the row, with the picture whole above it, and closes it again', async () => {
+        await open(390, 700);
+        const before = row();
+        const tall = canvas().height;
+
+        await press('[data-tool="text"]');
+        const open_ = sheet().getBoundingClientRect();
+        expect(sheet().querySelector('.text-tool')).not.toBeNull();
+        expect(row().top, 'the row stays where it is').toBeCloseTo(before.top, 0);
+        expect(open_.bottom).toBeCloseTo(before.top, 0);
+        expect(open_.width).toBe(390);
+        expect(canvas().bottom).toBeCloseTo(open_.top, 0);
+        expect(open_.height, 'at most 45% of the height under the toolbar').toBeLessThanOrEqual(0.45 * (700 - 48) + 1);
+        const engine = state.engine()!;
+        const seen = engine.getImageBounds()!;
+        const top = seen.y * engine.getZoom() + engine.getPanOffset().y;
+        expect(top).toBeGreaterThanOrEqual(0);
+        expect(top + seen.height * engine.getZoom(), 'the whole picture above the sheet').toBeLessThanOrEqual(canvas().height);
+
+        await press('[data-tool="text"]');
+        expect(sheet().getBoundingClientRect().height).toBe(0);
+        expect(canvas().height).toBeCloseTo(tall, 0);
+    }, ROUND_TRIP_MS);
+
+    it('shows one thing at a time: the details, the layers or a tool', async () => {
+        await open(390, 700);
+
+        await press('[data-panel="details"]');
+        expect(sheet().querySelector('[data-test="image-properties"]')).not.toBeNull();
+        expect(sheet().querySelector('[data-test="layers-panel"]')).toBeNull();
+
+        await press('[data-panel="layers"]');
+        expect(sheet().querySelector('[data-test="layers-panel"]')).not.toBeNull();
+        expect(sheet().querySelector('[data-test="image-properties"]')).toBeNull();
+
+        await press('[data-tool="crop"]');
+        expect(sheet().querySelector('.crop-tool')).not.toBeNull();
+        expect(sheet().querySelector('[data-test="layers-panel"]')).toBeNull();
+        expect(el.querySelector('[data-panel="layers"]')!.getAttribute('aria-pressed')).toBe('false');
+
+        await press('.properties-panel__close');
+        expect(sheet().getBoundingClientRect().height, 'the layers do not come back').toBe(0);
+
+        await press('[data-panel="layers"]');
+        await press('[data-test="layers-close"]');
+        expect(sheet().getBoundingClientRect().height).toBe(0);
+
+        await press('[data-tool="crop"]');
+        await press('[data-panel="details"]');
+        expect(state.activeTool(), 'the tool is put away').toBeNull();
+        await press('[data-panel="details"]');
+        expect(sheet().getBoundingClientRect().height).toBe(0);
+    }, ROUND_TRIP_MS);
+
+    it('resets every change from the details', async () => {
+        await open(390, 700);
+        await press('[data-panel="details"]');
+        expect((el.querySelector('[data-test="panel-reset"]') as HTMLButtonElement).disabled).toBe(true);
+        state.engine()!.addShape('rect');
+        await settle();
+        expect(state.layers().length).toBe(2);
+
+        (el.querySelector('[data-test="panel-reset"]') as HTMLButtonElement).click();
+        await expect.poll(() => state.layers().length).toBe(1);
+    }, ROUND_TRIP_MS);
+
+    it('keeps the tool in use, and its frame, when the phone is turned and turned back', async () => {
+        await open(390, 700);
+        await press('[data-tool="crop"]');
+        const tool = () => fixture.debugElement.query(By.directive(CropToolComponent))?.componentInstance as unknown;
+        const inUse = tool();
+        const frame = state.engine()!.getCropRect();
+        expect(frame).not.toBeNull();
+
+        size(900, 420);
+        await settle();
+        expect(el.querySelector('[data-test="tool-row"]')).toBeNull();
+        expect(el.querySelector('.tool-rail')).not.toBeNull();
+        expect(sheet().style.width).toBe('400px');
+        expect(tool() === inUse).toBe(true);
+
+        size(390, 700);
+        await settle();
+        expect(el.querySelector('[data-test="tool-row"]')).not.toBeNull();
+        expect(tool() === inUse).toBe(true);
+        expect(state.engine()!.getCropRect()).toEqual(frame);
+    }, ROUND_TRIP_MS);
+
+    const body = () => sheet().querySelector('.properties-panel__body') as HTMLElement;
+    const apply = () => Array.from(sheet().querySelectorAll('button')).find(b => b.textContent?.trim() === 'Apply')!.getBoundingClientRect();
+
+    it('keeps Apply at the lower edge of a sheet with more than it shows', async () => {
+        await open(390, 520);
+        for (const tool of ['crop', 'resize']) {
+            await press(`[data-tool="${tool}"]`);
+            const seen = body().getBoundingClientRect();
+            expect(body().scrollHeight, `${tool}: more than the sheet shows`).toBeGreaterThan(body().clientHeight);
+            for (const at of [0, body().scrollHeight]) {
+                body().scrollTop = at;
+                expect(apply().bottom, `${tool}, scrolled to ${at}`).toBeLessThanOrEqual(seen.bottom);
+                expect(apply().top, `${tool}, scrolled to ${at}`).toBeGreaterThanOrEqual(seen.top);
+            }
+        }
+    }, ROUND_TRIP_MS);
+
+    it('puts Apply in the title of a low sheet, on a phone turned sideways, so that the tool itself is seen', async () => {
+        await open(700, 390);
+        for (const tool of ['crop', 'resize', 'filter-brightness']) {
+            await press(`[data-tool="${tool}"]`);
+            const title = box('.properties-panel__header');
+            for (const at of [0, body().scrollHeight]) {
+                body().scrollTop = at;
+                expect(apply().top, `${tool}, scrolled to ${at}`).toBeGreaterThanOrEqual(title.top);
+                expect(apply().bottom, `${tool}, scrolled to ${at}`).toBeLessThanOrEqual(title.bottom);
+                expect(apply().right, `${tool}: beside the close button`).toBeLessThanOrEqual(box('.properties-panel__close').left);
+            }
+        }
+        body().scrollTop = 0;
+        const slider = box('.slider-filter__slider');
+        expect(slider.top, 'the slider is seen').toBeGreaterThanOrEqual(body().getBoundingClientRect().top);
+        expect(slider.bottom, 'the slider is seen').toBeLessThanOrEqual(body().getBoundingClientRect().bottom);
+
+        size(390, 700);
+        await settle();
+        expect(apply().top, 'upright again, it is under the slider').toBeGreaterThanOrEqual(box('.slider-filter__slider').bottom);
+    }, ROUND_TRIP_MS);
+
+    it('moves the view with one finger while the Hand tool is on, and only then', async () => {
+        await open(390, 700);
+        const area = el.querySelector('.canvas-mount__container') as HTMLElement;
+        const touch = (type: string, ...points: [number, number][]) => area.dispatchEvent(new TouchEvent(type, {
+            touches: points.map(([x, y], identifier) => new Touch({ identifier, target: area, clientX: x, clientY: y })),
+            bubbles: true, cancelable: true,
+        }));
+        const offset = () => state.engine()!.getPanOffset();
+        const start = offset();
+
+        touch('touchstart', [300, 420]);
+        touch('touchmove', [340, 450]);
+        touch('touchend');
+        expect(offset(), 'the Hand tool is off').toEqual(start);
+
+        state.toggleHandTool();
+        await settle();
+        touch('touchstart', [100, 200]);
+        touch('touchmove', [120, 210]);
+        touch('touchmove', [140, 230]);
+        touch('touchend');
+        expect(offset().x).toBeCloseTo(start.x + 40, 6);
+        expect(offset().y).toBeCloseTo(start.y + 30, 6);
+
+        // A second drag from the same spot at once is a drag, not a double tap: the zoom stays.
+        const zoom = state.currentZoom();
+        touch('touchstart', [100, 200]);
+        expect(state.currentZoom()).toBe(zoom);
+        // After two fingers, the one left on the picture does not carry it to where it stands.
+        touch('touchstart', [100, 200], [200, 200]);
+        touch('touchend', [200, 200]);
+        const left = offset();
+        touch('touchmove', [260, 260]);
+        expect(offset()).toEqual(left);
+    }, ROUND_TRIP_MS);
 });

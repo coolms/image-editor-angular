@@ -1,4 +1,4 @@
-<div class="top-toolbar">
+<div class="top-toolbar" [class.top-toolbar--narrow]="narrow()">
     <div class="top-toolbar__group">
         <button type="button"
                 class="top-toolbar__btn"
@@ -16,18 +16,21 @@
         </button>
     </div>
 
-    <div class="top-toolbar__separator"></div>
+    <!-- In a narrow editor the row has no room for it: it is with the image's details, as the image's size is. -->
+    @if (!narrow()) {
+        <div class="top-toolbar__separator"></div>
 
-    <div class="top-toolbar__group">
-        <button type="button"
-                class="top-toolbar__btn"
-                [disabled]="!state.canUndo()"
-                (click)="reset()"
-                title="Reset all changes">
-            <i class="bi bi-arrow-counterclockwise"></i>
-            <span>Reset</span>
-        </button>
-    </div>
+        <div class="top-toolbar__group">
+            <button type="button"
+                    class="top-toolbar__btn"
+                    [disabled]="!state.canUndo()"
+                    (click)="reset()"
+                    title="Reset all changes">
+                <i class="bi bi-arrow-counterclockwise"></i>
+                <span>Reset</span>
+            </button>
+        </div>
+    }
 
     <div class="top-toolbar__separator"></div>
 
@@ -70,9 +73,11 @@
 
     <div class="top-toolbar__spacer"></div>
 
-    @if (state.canvasSize(); as size) {
-        <div class="top-toolbar__info">
-            {{ size.width }} &times; {{ size.height }}
-        </div>
+    @if (!narrow()) {
+        @if (state.canvasSize(); as size) {
+            <div class="top-toolbar__info">
+                {{ size.width }} &times; {{ size.height }}
+            </div>
+        }
     }
 </div>

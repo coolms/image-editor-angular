@@ -16,6 +16,15 @@
     } @else {
         <header class="properties-panel__header">
             <h3 class="properties-panel__title" data-test="panel-title">{{ t('imageEditor.panel.image') }}</h3>
+            @if (sheet()) {
+                <button type="button"
+                        class="properties-panel__close"
+                        [attr.aria-label]="t('imageEditor.panel.close')"
+                        [title]="t('imageEditor.panel.close')"
+                        (click)="close()">
+                    <i class="bi bi-x-lg" aria-hidden="true"></i>
+                </button>
+            }
         </header>
         <div class="properties-panel__body">
             <dl class="properties-panel__facts" data-test="image-properties">
@@ -31,6 +40,16 @@
                 <dd>{{ state.layers().length }}</dd>
             </dl>
             <p class="properties-panel__hint">{{ t('imageEditor.panel.noTool') }}</p>
+            @if (sheet()) {
+                <button type="button"
+                        class="cms-btn properties-panel__reset"
+                        data-test="panel-reset"
+                        [disabled]="!state.canUndo()"
+                        (click)="reset()">
+                    <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                    <span>{{ t('imageEditor.panel.reset') }}</span>
+                </button>
+            }
         </div>
     }
 </aside>

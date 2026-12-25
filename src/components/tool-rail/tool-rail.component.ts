@@ -1,7 +1,7 @@
 import {
-    ChangeDetectionStrategy, Component, ElementRef, effect, inject, signal,
+    ChangeDetectionStrategy, Component, ElementRef, effect, inject, input, signal,
 } from '@angular/core';
-import { ImageEditorStateService } from '../../services/image-editor-state.service';
+import { ImageEditorStateService, type SheetPanel } from '../../services/image-editor-state.service';
 import { ToolRegistryService } from '../../tools/tool-registry.service';
 import { IMAGE_EDITOR_RAIL_MODE, IMAGE_EDITOR_TRANSLATOR } from '../../services/image-editor-host-ports';
 import { railModeFrom, type RailMode, type ToolDefinition } from '../../core/tools';
@@ -11,6 +11,9 @@ import { railModeFrom, type RailMode, type ToolDefinition } from '../../core/too
  * at the rail's foot and the host remembers for them -- each tool with its name, or as an icon whose name (and
  * shortcut) is its tooltip. Clicking a tool opens its properties on the right; clicking it again closes them. The
  * active tool is always in view: when it changes, the rail scrolls to it.
+ *
+ * In a narrow editor it is a row at the bottom: the same tools, each an icon over its name, and at the row's end the
+ * image's details and its layers, which a wide editor shows beside the picture.
  */
 @Component({
     selector: 'coolms-image-editor-tool-rail',
@@ -25,6 +28,15 @@ export class ToolRailComponent {
     protected readonly t        = inject(IMAGE_EDITOR_TRANSLATOR);
     private readonly modeStore  = inject(IMAGE_EDITOR_RAIL_MODE);
     private readonly host       = inject<ElementRef<HTMLElement>>(ElementRef);
+
+    /** The editor is as narrow as a phone: the tools are a row at its bottom. */
+    readonly narrow = input(false);
+
+    /** What the row opens besides the tools. */
+    protected readonly panels: readonly { readonly id: SheetPanel; readonly labelKey: string; readonly icon: string }[] = [
+        { id: 'details', labelKey: 'imageEditor.panel.details', icon: 'bi-info-circle' },
+        { id: 'layers', labelKey: 'imageEditor.tool.layers', icon: 'bi-layers' },
+    ];
 
     readonly mode = signal<RailMode>(railModeFrom(this.modeStore.read()));
 
