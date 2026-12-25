@@ -236,6 +236,194 @@ describe('FabricEngineAdapter -- the editing area changes its size', () => {
 });
 
 /**
+ * A crop and a resize put another picture in place of the one shown. The steps made before them, and after, are undone and
+ * done again on the picture they were made on, so what is seen and saved is what was there at that step.
+ */
+describe('FabricEngineAdapter -- a step beside a crop or a resize is undone', () => {
+    const ROUND_TRIP_MS = 20000;
+    type Held = { left: number; top: number; selectable: boolean; evented: boolean; set(v: object): void; setCoords(): void };
+    let container: HTMLElement;
+    let engine: FabricEngineAdapter;
+
+    beforeEach(async () => {
+        container = document.createElement('div');
+        container.style.width = '600px';
+        container.style.height = '400px';
+        document.body.appendChild(container);
+        engine = await FabricEngineAdapter.create({ container });
+        await engine.loadImage(await aPicture(320, 240), 'picture.png');
+    });
+
+    afterEach(() => {
+        engine.destroy();
+        container.remove();
+    });
+
+    const inside = () => engine as unknown as {
+        image: Held;
+        canvas: { getActiveObject(): Held; getObjects(): Held[]; fire(name: string, e: object): void };
+    };
+    const saved = (): string => engine.exportDataUrl('png');
+
+    function drag(held: Held, by: number): void {
+        const { canvas } = inside();
+        canvas.fire('mouse:down', { target: held, e: new MouseEvent('mousedown') });
+        held.set({ left: held.left + by });
+        held.setCoords();
+        canvas.fire('object:modified', { target: held });
+    }
+
+    const cuts: Record<string, () => Promise<void>> = {
+        'a crop': async () => {
+            const box = engine.getImageBounds()!;
+            await engine.crop({ x: box.x + 20, y: box.y + 10, width: 120, height: 90 });
+        },
+        'a resize': () => engine.resize({ width: 100, height: 160 }),
+    };
+
+    for (const [name, cut] of Object.entries(cuts)) {
+        it(`undoes what was done to the picture before ${name}, a step at a time`, async () => {
+            const states = [saved()];
+            for (const step of [() => engine.rotate(90), () => engine.flip('horizontal'), () => engine.applyFilter('sepia')]) {
+                await step();
+                states.push(saved());
+            }
+            expect(new Set(states).size, 'each step is seen').toBe(4);
+            await cut();
+            const last = saved();
+
+            for (const state of [...states].reverse()) {
+                await engine.undo();
+                expect(saved() === state, `back at step ${states.indexOf(state)}`).toBe(true);
+            }
+            expect(engine.canUndo()).toBe(false);
+
+            for (const state of [...states.slice(1), last]) {
+                await engine.redo();
+                expect(saved() === state, `on at step ${states.indexOf(state)}`).toBe(true);
+            }
+        }, ROUND_TRIP_MS);
+
+        it(`does again what was done after ${name}`, async () => {
+            await cut();
+            const plain = saved();
+            await engine.rotate(90);
+            const turned = saved();
+
+            await engine.undo();
+            await engine.undo();
+            await engine.redo();
+            expect(saved() === plain, 'the picture put in place').toBe(true);
+            await engine.redo();
+            expect(saved() === turned, 'turned').toBe(true);
+        }, ROUND_TRIP_MS);
+
+        it(`leaves a dragged picture and what stands on it in their places when ${name} is undone`, async () => {
+            engine.addShape('rect');
+            const shape = inside().canvas.getActiveObject();
+            const first = { box: engine.getImageBounds(), left: shape.left, saved: saved() };
+            drag(inside().image, 70);
+            const dragged = { box: engine.getImageBounds(), left: shape.left, saved: saved() };
+            drag(shape, 40);
+            const moved = { box: engine.getImageBounds(), left: shape.left, saved: saved() };
+
+            await cut();
+            for (const state of [moved, dragged, first]) {
+                await engine.undo();
+                expect(engine.getImageBounds()).toEqual(state.box);
+                expect(shape.left).toBeCloseTo(state.left, 6);
+                expect(saved() === state.saved).toBe(true);
+            }
+        }, ROUND_TRIP_MS);
+
+        it(`has one picture, under everything, and names it in the list of layers after ${name}`, async () => {
+            engine.addShape('rect');
+            const names = () => engine.getLayers().map(layer => layer.name);
+            const before = names();
+            const held = inside().canvas.getObjects().length;
+
+            for (const step of [cut, () => engine.undo(), () => engine.redo()]) {
+                await step();
+                expect(names()).toEqual(before);
+                expect(inside().canvas.getObjects().length).toBe(held);
+            }
+        }, ROUND_TRIP_MS);
+
+        it(`keeps a picture that is hidden or see-through during ${name}`, async () => {
+            await cut();
+            const plain = saved();
+            await engine.undo();
+            const picture = engine.getLayers().at(-1)!.id;
+
+            engine.setLayerVisibility(picture, false);
+            await cut();
+            expect(engine.getLayers().at(-1)!.visible).toBe(false);
+            engine.setLayerVisibility(picture, true);
+            expect(saved() === plain, 'hidden').toBe(true);
+
+            await engine.reset();
+            engine.setLayerOpacity(picture, 0);
+            await cut();
+            expect(engine.getLayers().at(-1)!.opacity).toBe(0);
+            engine.setLayerOpacity(picture, 1);
+            expect(saved() === plain, 'see-through').toBe(true);
+        }, ROUND_TRIP_MS);
+    }
+
+    it('moves what stands on the picture with it: by the cut of a crop, by the scale of a resize', async () => {
+        engine.addShape('rect');
+        const shape = inside().canvas.getActiveObject() as Held & { scaleX: number; scaleY: number };
+        const place = () => {
+            const box = engine.getImageBounds()!;
+            return { x: shape.left - box.x, y: shape.top - box.y, scaleX: shape.scaleX, scaleY: shape.scaleY };
+        };
+        expect(place()).toEqual({ x: 160, y: 120, scaleX: 1, scaleY: 1 });
+
+        await cuts['a crop']();
+        expect(place()).toEqual({ x: 140, y: 110, scaleX: 1, scaleY: 1 });
+        await engine.undo();
+
+        await cuts['a resize']();
+        expect(place().x).toBeCloseTo(50, 6);
+        expect(place().y).toBeCloseTo(80, 6);
+        expect(place().scaleX).toBeCloseTo(100 / 320, 6);
+        expect(place().scaleY).toBeCloseTo(160 / 240, 6);
+        await engine.undo();
+        expect(place()).toEqual({ x: 160, y: 120, scaleX: 1, scaleY: 1 });
+    }, ROUND_TRIP_MS);
+
+    it('says how the picture is turned when a crop is undone and done again', async () => {
+        let angle = -1;
+        engine.on('imageLoaded', () => { angle = 0; });
+        engine.on('imageTransformed', t => { angle = t.angle; });
+        await engine.rotate(90);
+        await cuts['a crop']();
+        expect(angle).toBe(0);
+        await engine.undo();
+        expect(angle).toBe(90);
+        await engine.redo();
+        expect(angle).toBe(0);
+    }, ROUND_TRIP_MS);
+
+    it('lets the picture be taken hold of after a crop is undone, and not while a crop frame is open', async () => {
+        const free = () => [inside().image.selectable, inside().image.evented];
+        await engine.enterCropMode();
+        await engine.crop(engine.getCropRect()!);
+        await engine.exitCropMode();
+        expect(free()).toEqual([true, true]);
+        await engine.undo();
+        expect(free()).toEqual([true, true]);
+
+        await engine.redo();
+        await engine.enterCropMode();
+        await engine.undo();
+        expect(free()).toEqual([false, false]);
+        await engine.exitCropMode();
+        expect(free()).toEqual([true, true]);
+    }, ROUND_TRIP_MS);
+});
+
+/**
  * The picture fits its area until the person chooses a zoom. A phone's photo opened in a dialog was drawn at 5%: the fit
  * was worked out while the area was still being laid out, and a later resize only updated the stored fit.
  */

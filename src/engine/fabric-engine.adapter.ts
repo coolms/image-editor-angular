@@ -31,6 +31,14 @@ interface FabricEngineCreateOptions {
     container: HTMLElement;
 }
 
+/** Where a layer stands and how large it is, for a step that moves it with the picture. */
+interface LayerPlace {
+    readonly left: number;
+    readonly top: number;
+    readonly scaleX: number;
+    readonly scaleY: number;
+}
+
 interface ImageTransformState {
     angle:  number;
     scaleX: number;
@@ -245,7 +253,7 @@ export class FabricEngineAdapter implements ImageEditorEngine {
         // would crop an axis-aligned rectangle of the un-rotated image
         // and then re-apply the rotation, producing the diamond-shaped
         // output that the engine swap surfaced.
-        const baked = image.toCanvasElement({ multiplier: 1 });
+        const baked = this.bakedPicture(image);
 
         const ox = Math.max(0, canvasSpaceRect.x - imageBounds.left);
         const oy = Math.max(0, canvasSpaceRect.y - imageBounds.top);
@@ -260,66 +268,14 @@ export class FabricEngineAdapter implements ImageEditorEngine {
             throw new Error('FabricEngineAdapter: 2d context unavailable for crop');
         }
         ctx.drawImage(baked, ox, oy, ow, oh, 0, 0, target.width, target.height);
-        const newDataUrl = target.toDataURL('image/png');
 
-        // Capture the previous image's PIXEL state via a self-contained
-        // data URL so undo can re-create the image without depending on
-        // `getSrc()`. For blob-sourced loads we revoke the Object URL
-        // after FabricImage.fromURL resolves, so getSrc() would return
-        // an unreachable URL by the time the user clicks Undo. The
-        // baked snapshot already has rotation/flip/filters applied to
-        // its pixels (toCanvasElement bakes transforms by default), so
-        // the restored image starts at angle 0 / no flips and still
-        // looks identical to the pre-crop view.
-        const prevSnapshotDataUrl = baked.toDataURL('image/png');
-
-        // C.1e -- composition-aware crop. Annotation layers must shift
-        // with the cropped content so they stay aligned (and clip at the
-        // new edges). Capture each layer's offset from the ORIGINAL
-        // image's content top-left (`imageBounds` = image-pixel space,
-        // scale 1), then re-place it relative to whatever image is
-        // mounted, minus the crop offset. `placeLayers(0, 0)` (no crop
-        // drop) restores the pre-crop layout on undo. Anything left of /
-        // above the crop lands at a negative offset and is clipped by the
-        // smaller canvas + the export flatten -- no need to delete it.
-        const offsets = this.layerObjects()
-            .filter(o => this.layerKind(o) !== 'image')
-            .map(o => ({
-                obj:  o,
-                left: (o.left ?? 0) - imageBounds.left,
-                top:  (o.top  ?? 0) - imageBounds.top,
-            }));
-        const placeLayers = (originLeft: number, originTop: number, dropX: number, dropY: number): void => {
-            for (const { obj, left, top } of offsets) {
-                obj.set({ left: originLeft + left - dropX, top: originTop + top - dropY });
-                obj.setCoords();
-            }
-        };
-
-        const newImage = await FabricImage.fromURL(newDataUrl, undefined, IMAGE_ORIGIN_OPTIONS);
-        this.canvas.remove(image);
-        this.replaceImage(newImage);
-        placeLayers(newImage.left ?? 0, newImage.top ?? 0, ox, oy);
-        this.canvas.requestRenderAll();
-
-        this.pushCommand({
-            name: 'crop',
-            do: async () => {
-                if (this.image === newImage) return;
-                this.canvas.remove(this.requireImage());
-                const replay = await FabricImage.fromURL(newDataUrl, undefined, IMAGE_ORIGIN_OPTIONS);
-                this.replaceImage(replay);
-                placeLayers(replay.left ?? 0, replay.top ?? 0, ox, oy);
-                this.canvas.requestRenderAll();
-            },
-            undo: async () => {
-                this.canvas.remove(this.requireImage());
-                const restored = await FabricImage.fromURL(prevSnapshotDataUrl, undefined, IMAGE_ORIGIN_OPTIONS);
-                this.replaceImage(restored);
-                placeLayers(restored.left ?? 0, restored.top ?? 0, 0, 0);
-                this.canvas.requestRenderAll();
-            },
-        });
+        // The layers go with the part of the picture they stand on. What is left of or above the cut
+        // lands at a negative offset and is clipped by the smaller canvas and the export's flatten.
+        await this.putInPlace('crop', target, (layer, origin) => ({
+            ...layer,
+            left: origin.x + layer.left - imageBounds.left - ox,
+            top:  origin.y + layer.top - imageBounds.top - oy,
+        }));
     }
 
     async enterCropMode(): Promise<void> {
@@ -513,7 +469,7 @@ export class FabricEngineAdapter implements ImageEditorEngine {
     async resize(size: Size): Promise<void> {
         const image = this.requireImage();
         const imageBounds = image.getBoundingRect();
-        const baked = image.toCanvasElement({ multiplier: 1 });
+        const baked = this.bakedPicture(image);
 
         const target = document.createElement('canvas');
         target.width  = Math.max(1, Math.round(size.width));
@@ -523,73 +479,69 @@ export class FabricEngineAdapter implements ImageEditorEngine {
             throw new Error('FabricEngineAdapter: 2d context unavailable for resize');
         }
         ctx.drawImage(baked, 0, 0, target.width, target.height);
-        const newDataUrl = target.toDataURL('image/png');
 
-        // Self-contained snapshot of the pre-resize state so undo
-        // doesn't depend on the original source URL (which may have
-        // been a revoked blob URL for VFS-loaded images).
-        const prevSnapshotDataUrl = baked.toDataURL('image/png');
-
-        // C.1f -- composition-aware resize. Like crop (C.1e), annotation
-        // layers must move with the base image so they stay aligned; but
-        // resize ALSO scales the image, so a shape / text layer has to
-        // grow or shrink in step (crop is a pure translation, resize is a
-        // translation *and* a scale). Capture each layer's offset from the
-        // ORIGINAL image's content top-left (`imageBounds` = displayed
-        // canvas-space) plus its own scaleX/scaleY, and the resize factor
-        // (new pixel size / old displayed size). `scaleLayers(originLeft,
-        // originTop, sx, sy)` re-places each layer at
-        // `image-top-left + offset*factor` and multiplies its scaleX/scaleY
-        // by the factor (origin-center, so it grows about its own centre --
-        // matching a handle-resize). `scaleLayers(..., 1, 1)` on undo
-        // restores the captured pre-resize position + size verbatim.
+        // The layers keep their places on the picture and grow or shrink with it, each about its own origin.
         const sx = target.width  / Math.max(1, imageBounds.width);
         const sy = target.height / Math.max(1, imageBounds.height);
-        const offsets = this.layerObjects()
+        await this.putInPlace('resize', target, (layer, origin) => ({
+            left:   origin.x + (layer.left - imageBounds.left) * sx,
+            top:    origin.y + (layer.top - imageBounds.top) * sy,
+            scaleX: layer.scaleX * sx,
+            scaleY: layer.scaleY * sy,
+        }));
+    }
+
+    /** The picture's pixels as it stands, turned, flipped and filtered; hidden or see-through, it has them all the same. */
+    private bakedPicture(image: FabricImage): HTMLCanvasElement {
+        const { opacity, visible } = image;
+        image.set({ opacity: 1, visible: true });
+        try {
+            return image.toCanvasElement({ multiplier: 1 });
+        } finally {
+            image.set({ opacity, visible });
+        }
+    }
+
+    /**
+     * Puts a picture made of the one shown in its place, the layers moved with it, as one step. Undo and redo put back the
+     * very picture that was there, where it stood and as it was turned and filtered: the steps before and after this one
+     * act on that picture, and would do nothing to a copy of it.
+     */
+    private async putInPlace(
+        name: string,
+        pixels: HTMLCanvasElement,
+        moved: (layer: LayerPlace, origin: Point) => LayerPlace,
+    ): Promise<void> {
+        const before = this.requireImage();
+        const places = this.layerObjects()
             .filter(o => this.layerKind(o) !== 'image')
-            .map(o => ({
-                obj:    o,
-                left:   (o.left   ?? 0) - imageBounds.left,
-                top:    (o.top    ?? 0) - imageBounds.top,
-                scaleX: o.scaleX ?? 1,
-                scaleY: o.scaleY ?? 1,
+            .map(obj => ({
+                obj,
+                was: { left: obj.left ?? 0, top: obj.top ?? 0, scaleX: obj.scaleX ?? 1, scaleY: obj.scaleY ?? 1 },
             }));
-        const scaleLayers = (originLeft: number, originTop: number, factorX: number, factorY: number): void => {
-            for (const { obj, left, top, scaleX, scaleY } of offsets) {
-                obj.set({
-                    left:   originLeft + left * factorX,
-                    top:    originTop  + top  * factorY,
-                    scaleX: scaleX * factorX,
-                    scaleY: scaleY * factorY,
-                });
-                obj.setCoords();
+
+        const after = await FabricImage.fromURL(pixels.toDataURL('image/png'), undefined, IMAGE_ORIGIN_OPTIONS);
+        after.set({ opacity: before.opacity, visible: before.visible });
+        after.setXY(this.home, 'center', 'center');
+        this.stampLayer(after, 'image', this.layerName(before));
+        const origin = new Point(after.left, after.top);
+        const layers = places.map(({ obj, was }) => ({ obj, was, is: moved(was, origin) }));
+
+        const show = (picture: FabricImage, side: 'was' | 'is'): void => {
+            // Crop mode locks the picture it opens on; whether one can be taken hold of is the mode's to say, not the step's.
+            const { selectable, evented } = this.requireImage();
+            picture.set({ selectable, evented });
+            this.replaceImage(picture);
+            for (const layer of layers) {
+                layer.obj.set(layer[side]);
+                layer.obj.setCoords();
             }
+            this.canvas.requestRenderAll();
+            this.emitImageTransformed(picture, 'sidebar');
+            this.afterLayerMutation();
         };
-
-        const newImage = await FabricImage.fromURL(newDataUrl, undefined, IMAGE_ORIGIN_OPTIONS);
-        this.canvas.remove(image);
-        this.replaceImage(newImage);
-        scaleLayers(newImage.left ?? 0, newImage.top ?? 0, sx, sy);
-        this.canvas.requestRenderAll();
-
-        this.pushCommand({
-            name: 'resize',
-            do: async () => {
-                if (this.image === newImage) return;
-                this.canvas.remove(this.requireImage());
-                const replay = await FabricImage.fromURL(newDataUrl, undefined, IMAGE_ORIGIN_OPTIONS);
-                this.replaceImage(replay);
-                scaleLayers(replay.left ?? 0, replay.top ?? 0, sx, sy);
-                this.canvas.requestRenderAll();
-            },
-            undo: async () => {
-                this.canvas.remove(this.requireImage());
-                const restored = await FabricImage.fromURL(prevSnapshotDataUrl, undefined, IMAGE_ORIGIN_OPTIONS);
-                this.replaceImage(restored);
-                scaleLayers(restored.left ?? 0, restored.top ?? 0, 1, 1);
-                this.canvas.requestRenderAll();
-            },
-        });
+        show(after, 'is');
+        this.pushCommand({ name, do: () => show(after, 'is'), undo: () => show(before, 'was') });
     }
 
     async applyFilter(name: FilterName, params: FilterParams = {}): Promise<void> {
@@ -1720,28 +1672,22 @@ export class FabricEngineAdapter implements ImageEditorEngine {
     }
 
     /**
-     * Install a new FabricImage as the active image after a crop or
-     * resize replacement. Adds it to the canvas, centers it where the
-     * loaded one was, drops any leftover viewport zoom/pan from the
-     * previous image (otherwise the new, smaller image lands
-     * off-screen because the user was zoomed into the corner of the
-     * old one), and re-emits `imageLoaded` so consumers refit the
-     * view to the new dimensions.
+     * Shows another picture instead of the one on the canvas, where it stands by its own coordinates. The view goes back to
+     * the picture's place at 100% (zoomed into a corner of the old one, a smaller one would be off the screen), and
+     * `imageLoaded` is said again, so consumers fit the view to the new size.
      */
-    private replaceImage(newImage: FabricImage): void {
+    private replaceImage(picture: FabricImage): void {
         this.removeFrameOverlay();
-        this.image = newImage;
-        this.canvas.add(newImage);
-        // Keep the base image the canvas floor: a crop / resize that runs
-        // after annotations were added must not stack the fresh image on
-        // top of them (C.1e). No-op when there are no annotation layers.
+        this.canvas.remove(this.requireImage());
+        this.image = picture;
+        this.canvas.add(picture);
+        // The picture stays under everything drawn on it.
         this.keepImageAtBack();
-        newImage.setXY(this.home, 'center', 'center');
-        newImage.setCoords();
+        picture.setCoords();
         this.lookHome(1);
         this.addFrameOverlay();
         this.canvas.requestRenderAll();
-        this.emit('imageLoaded', { width: newImage.width, height: newImage.height });
+        this.emit('imageLoaded', { width: picture.width, height: picture.height });
     }
 
     /**

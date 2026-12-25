@@ -25,6 +25,11 @@ predate this file would be a worse record than not having them.
   half of the change, and was saved there; a step undone afterwards put things back to where they had been in the old size.
   Now nothing on the canvas moves, the view does. A view zoomed by hand keeps its middle instead of returning to the
   picture's.
+- **What was done before a crop or a resize can be undone again**: undoing the crop put a copy of the picture on the canvas,
+  so undoing the turn, flip, filter or move before it changed nothing, and a picture that had been dragged came back in the
+  middle, beside the shapes on it. Undo and redo put back the very picture that was there.
+- **The picture stays in the list of layers after a crop or a resize**, and one that is hidden or see-through at that moment
+  keeps its pixels: it was cut to an empty picture.
 - **Two fingers zoom the picture, not the page; a double tap goes from fitted to 100% and back**: the point between the fingers stays between them, and the tapped point stays under the finger. One finger stays the canvas's own. The canvas takes no browser gesture of its own (`touch-action: none`).
 - **A picture fits its area until the person zooms**: a fit worked out while the area was still being laid out (a dialog opening, a phone's first frame) is redone when the area takes its real size, so a phone photo no longer opens at 5% in the middle of the canvas. A zoom the person chose (a zoom button, the wheel, a pinch) is kept on a resize, as before; Reset and the "%" button return to fitting.
 - **The image editor fills the page it is drawn in**: hosted, it has no width or height cap of its own (the dialog's
