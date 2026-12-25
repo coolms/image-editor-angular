@@ -1,10 +1,12 @@
 import { vi } from 'vitest';
 import type { Mock } from 'vitest';
+import { Component, inject } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Dialog, DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { of } from 'rxjs';
+import { userEvent } from 'vitest/browser';
 import {
     ConfirmDialogService,
     EscCoordinatorService,
@@ -13,7 +15,7 @@ import {
 } from '@coolms/ui-angular';
 import { CoolmsImageEditorHostComponent, writtenBackAs } from './coolms-image-editor-host.component';
 import { CoolmsImageEditorHostData } from './coolms-image-editor-host.types';
-import { SaveAsDialogComponent } from './save-as-dialog.component';
+import { SaveAsDialogComponent, type CoolmsSaveAsDialogResult } from './save-as-dialog.component';
 import { ImageEditorHttpService } from '../services/image-editor-http.service';
 import type { ImageEditorEngine } from '../engine/image-editor-engine.interface';
 
@@ -122,4 +124,47 @@ describe('CoolmsImageEditorHost -- Save writes back only the formats it writes a
         expect(writtenBackAs('image/webp')).toBeNull();
         expect(writtenBackAs('image/gif')).toBeNull();
     });
+});
+
+@Component({ standalone: true, template: '<button type="button" id="save-as" (click)="open()">Save as</button>' })
+class OwnerComponent {
+    private readonly dialog = inject(Dialog);
+    readonly names: (string | undefined)[] = [];
+    opened = 0;
+
+    open(): void {
+        this.opened++;
+        this.dialog.open<CoolmsSaveAsDialogResult | undefined>(SaveAsDialogComponent, { data: { sourceFilename: 'picture.png', forcePng: false } })
+            .closed.subscribe(result => this.names.push(result?.filename));
+    }
+}
+
+/** The window closes as the key goes down; the rest of the press must not reach the button that gets the focus back. */
+describe('the Save as window, closed with Enter', () => {
+    it('gives the name once and is not opened again', async () => {
+        const fixture = TestBed.createComponent(OwnerComponent);
+        document.body.appendChild(fixture.nativeElement as HTMLElement);
+        const settle = async (): Promise<void> => {
+            for (let i = 0; i < 6; i++) {
+                await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
+                fixture.detectChanges();
+            }
+        };
+        try {
+            await settle();
+            await userEvent.click((fixture.nativeElement as HTMLElement).querySelector('#save-as')!);
+            await settle();
+            await userEvent.click(document.querySelector('.save-as-dialog input')!);
+            await userEvent.keyboard('{Enter}');
+            await settle();
+
+            expect(fixture.componentInstance.names).toEqual(['picture-edited.png']);
+            expect(fixture.componentInstance.opened).toBe(1);
+            expect(document.querySelectorAll('.save-as-dialog').length).toBe(0);
+        } finally {
+            TestBed.inject(Dialog).closeAll();
+            fixture.destroy();
+            (fixture.nativeElement as HTMLElement).remove();
+        }
+    }, 20000);
 });

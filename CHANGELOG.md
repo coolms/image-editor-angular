@@ -11,6 +11,8 @@ predate this file would be a worse record than not having them.
 
 ## Unreleased
 
+- **The Save as window stays closed after Enter**: the key press that closed it no longer goes on to the button that had
+  opened it.
 - **Save as names the file it was made from**: the write of the new image carries `copyOf`, the id of the file or of the
   media asset that was open. A server that does not know the field passes over it.
   Where the read of the picture says which file it was, that one is named: another may have come to the same path since the

@@ -45,7 +45,7 @@ export interface CoolmsSaveAsDialogResult {
                            autofocus
                            [ngModel]="filename()"
                            (ngModelChange)="filename.set($event)"
-                           (keydown.enter)="onConfirm()"
+                           (keydown.enter)="$event.preventDefault(); onConfirm()"
                            placeholder="filename.jpg">
                 </label>
                 @if (data.forcePng) {
