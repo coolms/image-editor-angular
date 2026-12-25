@@ -189,6 +189,8 @@ export class CoolmsImageEditorHostComponent implements OnInit {
     });
     /** The version of the bytes the editor opened: the ETag of the read that delivered them. */
     private readonly readVersion = signal<string | null>(null);
+    /** The file the pixels were read from, where the read says it: it is read by its path, and another may stand there by then. */
+    private readFile: string | null = null;
     /** The version a VFS overwrite answered with (its contentHash); null until one does. */
     private writtenVersion: string | null = null;
 
@@ -402,6 +404,7 @@ export class CoolmsImageEditorHostComponent implements OnInit {
                     }),
                 );
                 this.readVersion.set(versionOf(response.headers.get('ETag')));
+                this.readFile = response.headers.get('X-CoolMS-File-Id');
                 const blob = response.body ?? new Blob();
                 this.resolvedSourceUrl.set(await dataUrlOf(blob));
             } else if (this.data.context === 'media') {
@@ -704,7 +707,7 @@ export class CoolmsImageEditorHostComponent implements OnInit {
             path:      newPath,
             overwrite: false,
             filename:  finalName,
-            copyOf:    data.asset.uuid,
+            copyOf:    this.readFile || data.asset.uuid,
         });
         return {
             kind:      'saved',
@@ -744,7 +747,7 @@ export class CoolmsImageEditorHostComponent implements OnInit {
             path:      newPath,
             overwrite: false,
             filename:  finalName,
-            copyOf:    data.node.id,
+            copyOf:    this.readFile || data.node.id,
         });
         return { kind: 'saved', mode: 'save_as_new', vfsPath: newPath };
     }
