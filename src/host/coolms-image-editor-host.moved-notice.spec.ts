@@ -120,7 +120,7 @@ describe('CoolmsImageEditorHost -- Save as names the file the new image is made 
     let http: HttpTestingController;
     let close: Mock;
 
-    async function open(data: CoolmsImageEditorHostData): Promise<CoolmsImageEditorHostComponent> {
+    async function open(data: CoolmsImageEditorHostData, says: Record<string, string> = {}): Promise<CoolmsImageEditorHostComponent> {
         close = vi.fn();
         // Save as is given a name; the overwrite confirmation answers yes.
         const opened = (component: unknown) =>
@@ -143,7 +143,7 @@ describe('CoolmsImageEditorHost -- Save as names the file the new image is made 
         const host = TestBed.createComponent(CoolmsImageEditorHostComponent).componentInstance;
         http = TestBed.inject(HttpTestingController);
         const opening = host.ngOnInit();
-        http.expectOne(SOURCE).flush(new Blob(['bytes']), { headers: { ETag: '"v1"' } });
+        http.expectOne(SOURCE).flush(new Blob(['bytes']), { headers: { ETag: '"v1"', ...says } });
         await opening;
         host.onEngineReady({
             export: async () => new Blob(['edited']), hasAlpha: () => false, on: () => undefined,
@@ -159,6 +159,17 @@ describe('CoolmsImageEditorHost -- Save as names the file the new image is made 
         ['a file', FILE, 'n1', '/home/p/new.png'],
         ['an image of the media library', ASSET, 'a1', '/media/library/new.png'],
     ] as const) {
+        it(`of ${what}, the one that was read where another has come to its place`, async () => {
+            const host = await open(data, { 'X-CoolMS-File-Id': 'n7' });
+            const saving = host.onSaveAs();
+            const sent = await theWrite();
+
+            expect(field(sent, 'copyOf')).toBe('n7');
+
+            sent.flush({ id: 'made' });
+            await saving;
+        });
+
         it(`of ${what}`, async () => {
             const host = await open(data);
             const saving = host.onSaveAs();
