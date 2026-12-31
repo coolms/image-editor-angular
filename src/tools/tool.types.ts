@@ -2,8 +2,8 @@ import type { Type } from '@angular/core';
 import type { ToolDefinition, ToolGroup } from '../core/tools';
 
 /**
- * Where a tool sits on the rail. The groups and their order are data in `core/tools.ts`, so a React host draws the
- * same rail.
+ * The group a tool stands in. The groups and their order are data in `core/tools.ts`, so a React host draws the
+ * same ones.
  */
 export type ToolCategory = ToolGroup;
 

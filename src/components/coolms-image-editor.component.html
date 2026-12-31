@@ -1,15 +1,16 @@
 <div class="coolms-image-editor" [class.coolms-image-editor--narrow]="narrow()">
-    <coolms-image-editor-top-toolbar [narrow]="narrow()" />
+    <coolms-image-editor-tabs [narrow]="narrow()" />
 
     <div class="coolms-image-editor__body">
-        @if (!narrow()) {
-            <coolms-image-editor-tool-rail />
-        }
         <coolms-image-editor-canvas-mount />
         <!-- One instance in both layouts: turning a phone must not end the tool in use. -->
         <coolms-image-editor-side-panel [filename]="sourceFilename()" [narrow]="narrow()" [low]="low()" />
-        @if (narrow()) {
-            <coolms-image-editor-tool-rail [narrow]="true" />
-        }
     </div>
+
+    <cms-editor-statusbar [zoom]="state.currentZoom()" [range]="state.zoomLimits" [fitOffered]="true" [fitted]="!state.zoomChosen()"
+                          (zoomChange)="state.setZoom($event)" (fitChosen)="state.resetZoom()">
+        @if (state.canvasSize(); as size) {
+            <span cmsStatusStart class="coolms-image-editor__size" data-test="image-size">{{ size.width }} &times; {{ size.height }}</span>
+        }
+    </cms-editor-statusbar>
 </div>

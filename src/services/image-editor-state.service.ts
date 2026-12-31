@@ -37,7 +37,7 @@ export class ImageEditorStateService {
     readonly canvasSize    = signal<Size | null>(null);
     readonly canUndo       = signal<boolean>(false);
     readonly canRedo       = signal<boolean>(false);
-    /** The active tool's id, set from the tool rail or a tool's shortcut; null when none is. */
+    /** The active tool's id, set from the tools or a tool's shortcut; null when none is. */
     readonly activeTool    = signal<string | null>(null);
     private closedForSave = false;
     readonly errorMessage  = signal<string | null>(null);

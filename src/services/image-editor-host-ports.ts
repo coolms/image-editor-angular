@@ -11,7 +11,11 @@ export const IMAGE_EDITOR_TRANSLATOR = new InjectionToken<Translator>('IMAGE_EDI
     factory: () => baseTranslator,
 });
 
-/** Where the rail's mode is remembered. The admin keeps it in the person's preferences, so it follows them. */
+/**
+ * Where the rail's mode is remembered.
+ *
+ * @deprecated The tools stand on tabs and there is no rail; nothing reads this. A host that provides it may stop.
+ */
 export interface RailModeStore {
     /** The mode last chosen, or null when none was. */
     read(): RailMode | null;
@@ -27,6 +31,7 @@ export function sessionRailModeStore(): RailModeStore {
     };
 }
 
+/** @deprecated See {@link RailModeStore}. */
 export const IMAGE_EDITOR_RAIL_MODE = new InjectionToken<RailModeStore>('IMAGE_EDITOR_RAIL_MODE', {
     providedIn: 'root',
     factory: sessionRailModeStore,

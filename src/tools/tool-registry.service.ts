@@ -37,6 +37,6 @@ export class ToolRegistryService {
         return this.toolsMap().get(id);
     }
 
-    /** The rail's groups, in rail order, each with its tools in order; empty groups left out. */
+    /** The groups of tools, in their order, each with its tools in order; empty groups left out. */
     readonly groups = computed(() => groupTools(this.tools()));
 }

@@ -2,9 +2,9 @@ import {
     AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, OnInit, ViewChild,
     inject, input, output, signal,
 } from '@angular/core';
-import { TopToolbarComponent }    from './top-toolbar/top-toolbar.component';
+import { CmsEditorStatusbarComponent } from '@coolms/core-angular';
+import { EditorTabsComponent }    from './editor-tabs/editor-tabs.component';
 import { CanvasMountComponent }   from './canvas-mount/canvas-mount.component';
-import { ToolRailComponent }      from './tool-rail/tool-rail.component';
 import { SidePanelComponent } from './side-panel/side-panel.component';
 import { ImageEditorStateService } from '../services/image-editor-state.service';
 import { ToolRegistryService }    from '../tools/tool-registry.service';
@@ -25,8 +25,8 @@ import { bindKeys } from '@coolms/ui-angular';
 import { toolForKey } from '../core/tools';
 
 /**
- * An editor narrower than this is laid out as on a phone. The rail and the side panel at their usual widths take 568px, so
- * under it the picture would get less room than either.
+ * An editor narrower than this is laid out as on a phone: beside the side panel at its usual 400px the picture would get
+ * less room than the panel.
  */
 const NARROW_PX = 768;
 
@@ -36,14 +36,14 @@ const LOW_PX = 480;
 /**
  * Shell for the CoolMS image editor.
  *
- * Composition: top toolbar (action commands + size badge); below it the
- * tool rail on the left (the tools in their groups, with names or as
- * icons), the canvas mount (fills the remaining space), and the
+ * Composition: the tools as tabs, as in the document and the spreadsheet
+ * editor; below them the canvas mount (fills the remaining space) and the
  * properties panel on the right (the active tool's, or the image's own
- * when no tool is active). A tool's shortcut selects it while the editor
- * has the keyboard. In a narrow editor the picture fills the width, the
- * tools are a row at the bottom, and a tool's properties, the image's
- * details or its layers open in a sheet between the two, one at a time.
+ * when no tool is active); at the bottom the image's size and the zoom. A
+ * tool's shortcut selects it while the editor has the keyboard. In a
+ * narrow editor the picture fills the width, the names of the tabs are at
+ * the bottom, and a tool's properties, the image's details or its layers
+ * open in a sheet under the picture, one at a time.
  * The footer (Save / Save as / Cancel)
  * lives in the host component so the shell can later be embedded in
  * non-dialog contexts (inline editing, side panels) where the save
@@ -65,7 +65,7 @@ const LOW_PX = 480;
     selector: 'coolms-image-editor',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [TopToolbarComponent, CanvasMountComponent, ToolRailComponent, SidePanelComponent],
+    imports: [EditorTabsComponent, CanvasMountComponent, SidePanelComponent, CmsEditorStatusbarComponent],
     providers: [ImageEditorStateService],
     templateUrl: './coolms-image-editor.component.html',
     styleUrls: ['./coolms-image-editor.component.scss'],

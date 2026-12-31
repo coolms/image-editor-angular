@@ -1,11 +1,11 @@
 /**
- * The image editor's tools as data, with no framework: what a tool is called, where it sits on the rail, and which key
+ * The image editor's tools as data, with no framework: what a tool is called, in which group it stands, and which key
  * selects it. An Angular or React host maps a tool's id to its own properties component; nothing here names one.
  *
  * Imports nothing outside `src/core/` (the lint rule for this directory refuses it).
  */
 
-/** The rail's groups, in the order they are drawn. */
+/** The groups of the tools, in the order they are drawn. */
 export type ToolGroup = 'transform' | 'insert' | 'filter' | 'layers';
 
 export const TOOL_GROUPS: readonly { readonly id: ToolGroup; readonly labelKey: string }[] = [
@@ -28,7 +28,11 @@ export interface ToolDefinition {
     readonly shortcut?: string;
 }
 
-/** How the rail draws its tools: with their names, or as icons whose names show as tooltips. */
+/**
+ * How a rail of tools was drawn: with their names, or as icons.
+ *
+ * @deprecated The tools stand on tabs; nothing reads this.
+ */
 export type RailMode = 'labels' | 'icons';
 
 export const DEFAULT_RAIL_MODE: RailMode = 'labels';
@@ -38,7 +42,7 @@ export function railModeFrom(stored: unknown): RailMode {
     return stored === 'labels' || stored === 'icons' ? stored : DEFAULT_RAIL_MODE;
 }
 
-/** The tools of each group, groups in rail order and tools by `order` then id; empty groups left out. */
+/** The tools of each group, groups in their order and tools by `order` then id; empty groups left out. */
 export function groupTools<T extends ToolDefinition>(tools: readonly T[]): { group: ToolGroup; labelKey: string; tools: T[] }[] {
     return TOOL_GROUPS
         .map(g => ({
