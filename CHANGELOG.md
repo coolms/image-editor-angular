@@ -11,6 +11,15 @@ predate this file would be a worse record than not having them.
 
 ## Unreleased
 
+- **The tools stand on tabs, as in the document and the spreadsheet editor**: Home with Undo, Redo, what changes the whole
+  picture, the hand and Reset; Insert; Filters. The row of the chosen tab is one row, and what has no room opens from "..."
+  with its name. They stood in a bar above and a rail at the left, and the picture has the rail's width now. A tool's
+  properties and the layers stay at the right.
+- **The zoom is the bottom bar of the other editors**: the picture's size at its start, the zoom with Fit at its end.
+- **On a phone the names of the tabs are at the bottom** and the tools a row that scrolls sideways; Details and Layers are on
+  a View tab.
+- Needs `@coolms/core-angular`, which has `cms-toolbar-tabs` and `cms-editor-statusbar`. `IMAGE_EDITOR_RAIL_MODE` is
+  read by nothing any more and will go.
 - **The Save as window stays closed after Enter**: the key press that closed it no longer goes on to the button that had
   opened it.
 - **Save as names the file it was made from**: the write of the new image carries `copyOf`, the id of the file or of the

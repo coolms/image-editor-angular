@@ -103,8 +103,8 @@ describe('SidePanelComponent -- properties above, layers always below, a resizab
 });
 
 /**
- * The whole editor at a phone's width, drawn: the picture over the whole width, the tools in a row at the bottom, and what
- * they open in a sheet between the two, one thing at a time.
+ * The whole editor at a phone's width, drawn: a row of tools, the picture over the whole width, what a tool opens in a sheet
+ * under it, one thing at a time, and at the bottom the zoom and the names of the tabs.
  */
 describe('The image editor on a narrow screen', () => {
     const ROUND_TRIP_MS = 20000;
@@ -146,44 +146,46 @@ describe('The image editor on a narrow screen', () => {
     const box = (selector: string) => el.querySelector(selector)!.getBoundingClientRect();
     const canvas = () => box('coolms-image-editor-canvas-mount');
     const sheet = () => el.querySelector('coolms-image-editor-side-panel') as HTMLElement;
-    const row = () => box('[data-test="tool-row"]');
+    const names = () => box('[data-test="cms-toolbar-tabs"]');
+    const foot = () => box('[data-test="cms-editor-statusbar"]');
+    const onTab = (name: string) => press(`[data-tab="${name}"]`);
     async function press(selector: string): Promise<void> {
         (el.querySelector(selector) as HTMLElement).click();
         await settle();
     }
 
-    it('gives the picture the whole width between the toolbar and one row of tools', async () => {
+    it('gives the picture the whole width between one row of tools and the zoom, with the names of the tabs under them', async () => {
         await open(390, 700);
         const all = el.getBoundingClientRect();
-        const bar = box('.top-toolbar');
+        const tools = box('.cms-toolbar-tabs__tools');
 
         expect(canvas().width).toBe(390);
-        expect(canvas().top).toBeCloseTo(bar.bottom, 0);
-        expect(canvas().bottom).toBeCloseTo(row().top, 0);
-        expect(row().bottom).toBeCloseTo(all.bottom, 0);
-        expect(row().height, 'one row').toBeLessThan(60);
+        expect(tools.top).toBeCloseTo(all.top, 0);
+        expect(tools.height, 'one row').toBeLessThan(60);
+        expect(canvas().top).toBeCloseTo(tools.bottom, 0);
+        expect(canvas().bottom).toBeCloseTo(foot().top, 0);
+        expect(names().top).toBeCloseTo(foot().bottom, 0);
+        expect(names().bottom).toBeCloseTo(all.bottom, 0);
         expect(sheet().getBoundingClientRect().height, 'nothing is open').toBe(0);
-        const toolbar = el.querySelector('.top-toolbar') as HTMLElement;
-        expect(toolbar.scrollWidth, 'the toolbar fits').toBeLessThanOrEqual(toolbar.clientWidth);
-        const names = Array.from(el.querySelectorAll('.tool-row__button')).map(b => b.textContent?.trim());
-        expect(names.slice(0, 2)).toEqual(['Crop', 'Rotate']);
-        expect(names.slice(-2)).toEqual(['Details', 'Layers']);
-        expect(box('[data-panel="layers"]').right, 'in reach without scrolling').toBeLessThanOrEqual(all.right);
+        expect([...el.querySelectorAll('[role="tab"]')].map(b => b.textContent?.trim())).toEqual(['Home', 'Insert', 'Filters', 'View']);
+        expect(el.querySelector('[data-test="image-size"]')!.textContent).toContain('640');
     }, ROUND_TRIP_MS);
 
-    it('opens a tool between the picture and the row, with the picture whole above it, and closes it again', async () => {
+    it('opens a tool between the picture and the zoom, with the picture whole above it, and closes it again', async () => {
         await open(390, 700);
-        const before = row();
+        await onTab('insert');
+        const before = foot();
         const tall = canvas().height;
 
         await press('[data-tool="text"]');
+        const canvasAndSheet = tall;
         const open_ = sheet().getBoundingClientRect();
         expect(sheet().querySelector('.text-tool')).not.toBeNull();
-        expect(row().top, 'the row stays where it is').toBeCloseTo(before.top, 0);
+        expect(foot().top, 'what is under it stays where it is').toBeCloseTo(before.top, 0);
         expect(open_.bottom).toBeCloseTo(before.top, 0);
         expect(open_.width).toBe(390);
         expect(canvas().bottom).toBeCloseTo(open_.top, 0);
-        expect(open_.height, 'at most 45% of the height under the toolbar').toBeLessThanOrEqual(0.45 * (700 - 48) + 1);
+        expect(open_.height, 'at most 45% of the height under the toolbar').toBeLessThanOrEqual(0.45 * canvasAndSheet + 1);
         const engine = state.engine()!;
         const seen = engine.getImageBounds()!;
         const top = seen.y * engine.getZoom() + engine.getPanOffset().y;
@@ -197,7 +199,7 @@ describe('The image editor on a narrow screen', () => {
 
     it('shows one thing at a time: the details, the layers or a tool', async () => {
         await open(390, 700);
-
+        await onTab('view');
         await press('[data-panel="details"]');
         expect(sheet().querySelector('[data-test="image-properties"]')).not.toBeNull();
         expect(sheet().querySelector('[data-test="layers-panel"]')).toBeNull();
@@ -206,9 +208,11 @@ describe('The image editor on a narrow screen', () => {
         expect(sheet().querySelector('[data-test="layers-panel"]')).not.toBeNull();
         expect(sheet().querySelector('[data-test="image-properties"]')).toBeNull();
 
+        await onTab('home');
         await press('[data-tool="crop"]');
         expect(sheet().querySelector('.crop-tool')).not.toBeNull();
         expect(sheet().querySelector('[data-test="layers-panel"]')).toBeNull();
+        await onTab('view');
         expect(el.querySelector('[data-panel="layers"]')!.getAttribute('aria-pressed')).toBe('false');
 
         await press('.properties-panel__close');
@@ -218,7 +222,9 @@ describe('The image editor on a narrow screen', () => {
         await press('[data-test="layers-close"]');
         expect(sheet().getBoundingClientRect().height).toBe(0);
 
+        await onTab('home');
         await press('[data-tool="crop"]');
+        await onTab('view');
         await press('[data-panel="details"]');
         expect(state.activeTool(), 'the tool is put away').toBeNull();
         await press('[data-panel="details"]');
@@ -227,6 +233,7 @@ describe('The image editor on a narrow screen', () => {
 
     it('resets every change from the details', async () => {
         await open(390, 700);
+        await onTab('view');
         await press('[data-panel="details"]');
         expect((el.querySelector('[data-test="panel-reset"]') as HTMLButtonElement).disabled).toBe(true);
         state.engine()!.addShape('rect');
@@ -247,14 +254,13 @@ describe('The image editor on a narrow screen', () => {
 
         size(900, 420);
         await settle();
-        expect(el.querySelector('[data-test="tool-row"]')).toBeNull();
-        expect(el.querySelector('.tool-rail')).not.toBeNull();
+        expect(el.querySelector('[data-tab="view"]'), 'a wide editor shows both beside the picture').toBeNull();
         expect(sheet().style.width).toBe('400px');
         expect(tool() === inUse).toBe(true);
 
         size(390, 700);
         await settle();
-        expect(el.querySelector('[data-test="tool-row"]')).not.toBeNull();
+        expect(el.querySelector('[data-tab="view"]')).not.toBeNull();
         expect(tool() === inUse).toBe(true);
         expect(state.engine()!.getCropRect()).toEqual(frame);
     }, ROUND_TRIP_MS);
@@ -279,6 +285,7 @@ describe('The image editor on a narrow screen', () => {
     it('puts Apply in the title of a low sheet, on a phone turned sideways, so that the tool itself is seen', async () => {
         await open(700, 390);
         for (const tool of ['crop', 'resize', 'filter-brightness']) {
+            await onTab(tool.startsWith('filter') ? 'filter' : 'home');
             await press(`[data-tool="${tool}"]`);
             const title = box('.properties-panel__header');
             for (const at of [0, body().scrollHeight]) {

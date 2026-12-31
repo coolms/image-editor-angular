@@ -36,8 +36,8 @@ export type { EngineOptions } from './types/engine-options.types';
 export { CoolmsImageEditorComponent } from './components/coolms-image-editor.component';
 export { ImageEditorStateService, type EditorState } from './services/image-editor-state.service';
 
-// The host's seams: the editor's text (a translator in front of the base catalogue) and where the rail's mode is
-// remembered. The tools and text as data, framework-free.
+// The host's seams: the editor's text (a translator in front of the base catalogue) and what it
+// remembers for the person. The tools and text as data, framework-free.
 export {
     IMAGE_EDITOR_TRANSLATOR,
     IMAGE_EDITOR_RAIL_MODE,

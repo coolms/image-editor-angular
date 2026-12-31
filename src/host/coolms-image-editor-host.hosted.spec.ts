@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 import type { Mock } from 'vitest';
-import { Component, input, output, signal, type WritableSignal } from '@angular/core';
+import { Component, input, output, reflectComponentType, signal, type Type, type WritableSignal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -15,7 +15,10 @@ import {
     UnsavedChangesService,
     type HostedEditor,
 } from '@coolms/ui-angular';
+import { CmsEditorStatusbarComponent } from '@coolms/core-angular';
 import { CoolmsImageEditorComponent } from '../components/coolms-image-editor.component';
+import { EditorTabsComponent } from '../components/editor-tabs/editor-tabs.component';
+import { SidePanelComponent } from '../components/side-panel/side-panel.component';
 import { CoolmsImageEditorHostComponent, hostData } from './coolms-image-editor-host.component';
 import { ImageEditorHttpService } from '../services/image-editor-http.service';
 import type { ImageEditorEngine } from '../engine/image-editor-engine.interface';
@@ -118,6 +121,23 @@ describe('CoolmsImageEditorHost -- drawn in a host page', () => {
         });
         const given = { context: 'media', asset: { uuid: 'a1' } };
         expect(hostData(given), 'a dialog\'s data is taken as it is').toBe(given);
+    });
+
+    it('shows the image alone while it is read, and the tools again at editing', async () => {
+        const { fixture } = await drawn();
+        const inside = (fixture.nativeElement as HTMLElement).querySelector('coolms-image-editor')!;
+        // The parts by the names their components have now: one renamed would stand over the image again.
+        const kinds: Type<unknown>[] = [EditorTabsComponent, SidePanelComponent, CmsEditorStatusbarComponent];
+        const parts = kinds.map((part) => reflectComponentType(part)!.selector);
+        for (const part of [...parts, 'canvas']) inside.appendChild(document.createElement(part));
+        const seen = (): string[] => [...parts, 'canvas'].filter((part) => getComputedStyle(inside.querySelector(part)!).display !== 'none');
+        expect(seen()).toEqual([...parts, 'canvas']);
+        host.readOnly.set(true);
+        fixture.detectChanges();
+        expect(seen()).toEqual(['canvas']);
+        host.readOnly.set(false);
+        fixture.detectChanges();
+        expect(seen()).toEqual([...parts, 'canvas']);
     });
 
     it('draws no bar, no Save and no Close of its own', () => {

@@ -50,9 +50,9 @@ export interface CoolmsSaveAsDialogResult {
                 </label>
                 @if (data.forcePng) {
                     <p class="save-as-dialog__hint save-as-dialog__hint--png">
-                        This edit has transparent areas, so it'll be saved as
-                        <strong>PNG</strong> to keep them — the name was given a
-                        <code>.png</code> extension.
+                        This edit has transparent areas. It is saved as
+                        <strong>PNG</strong> to keep them, and its name ends in
+                        <code>.png</code> now.
                     </p>
                 }
                 <p class="save-as-dialog__hint">
